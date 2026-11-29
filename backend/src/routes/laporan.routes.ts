@@ -1,5 +1,5 @@
 import { reportSchedule } from '../services/reportSchedule.service';
-import { safe } from './device.routes';
+import { safe, requireApprovedDevice } from './device.routes';
 import { Router } from 'express';
 import { 
   createLaporan, 
@@ -21,15 +21,15 @@ router.use(authenticate);
 // ─── Laporan Harian (SATPAM, CS, UTILITY) ──────────────────────────────────
 const roleLapangan = requireRole('SATPAM', 'CS', 'UTILITY');
 
-// Maksimal 5 foto per laporan
-router.post('/', roleLapangan, uploadImage.array('foto', 5), createLaporan);
+// Maksimal 5 foto per laporan (wajib berasal dari perangkat yang disetujui admin)
+router.post('/', roleLapangan, requireApprovedDevice, uploadImage.array('foto', 5), createLaporan);
 router.get('/', roleLapangan, getLaporanSaya);
-router.put('/:id', roleLapangan, updateLaporan);
+router.put('/:id', roleLapangan, requireApprovedDevice, updateLaporan);
 
 // ─── Laporan Per Jam (Khusus SATPAM) ───────────────────────────────────────
 const khususSatpam = roleLapangan; // Legacy endpoint name, now available to all field roles.
 
-router.post('/perjam', khususSatpam, uploadImage.single('foto'), createLaporanPerJam);
+router.post('/perjam', khususSatpam, requireApprovedDevice, uploadImage.single('foto'), createLaporanPerJam);
 router.get('/perjam', khususSatpam, getLaporanPerJamSaya);
 router.get('/perjam/jadwal', khususSatpam, safe(async(req,res)=>{res.json({data:await reportSchedule(req.user!.id)});}));
 

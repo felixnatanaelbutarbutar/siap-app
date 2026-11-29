@@ -7,6 +7,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     /* LIGHT MODE */
     --bg-base: #f3f6f3;
     --bg-surface: #ffffff;
@@ -48,6 +49,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     /* DARK MODE (Spotify Theme) */
     --bg-base: #101613;
     --bg-surface: #17201b;
@@ -99,6 +101,10 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  select option {
+    background-color: var(--bg-surface);
+    color: var(--text-base);
   }
 }
 

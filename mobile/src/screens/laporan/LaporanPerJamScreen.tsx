@@ -12,6 +12,7 @@ import {
 import { Text, TextInput, Button, ActivityIndicator } from "react-native-paper";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../services/api";
+import { getDeviceStatus, reportProof } from "../../services/device";
 import { CameraView } from "../../components/CameraView";
 import {
   cancelLaporanReminderForHour,
@@ -54,12 +55,21 @@ export const LaporanPerJamScreen = () => {
       void refetch();
     }, [refetch]),
   );
+  const deviceQuery = useQuery({
+    queryKey: ["device", user?.id],
+    queryFn: getDeviceStatus,
+    retry: false,
+  });
+  const deviceStatus = deviceQuery.data?.current?.status;
+  const isDeviceApproved = deviceStatus === "APPROVED";
+
   const loadingLaporan = false;
   // Mutasi Kirim Laporan Terjadwal
   const mutation = useMutation({
     mutationFn: async () => {
       if (selectedHour === null || !fotoUrl)
         throw new Error("Data tidak lengkap");
+      const proof = await reportProof("LAPORAN_PERJAM");
       const formData = new FormData();
       formData.append("jam", selectedHour.toString());
       formData.append("checkpoint", selectedCheckpoint || "");
@@ -80,7 +90,10 @@ export const LaporanPerJamScreen = () => {
       formData.append("lng", (coords?.lng ?? 0).toString());
 
       const res = await api.post("/laporan/perjam", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        headers: {
+          "Content-Type": "multipart/form-data",
+          "X-Device-Proof": proof.header,
+        },
       });
       return res.data;
     },
@@ -96,7 +109,7 @@ export const LaporanPerJamScreen = () => {
     onError: (error: any) => {
       Alert.alert(
         "Error",
-        error.response?.data?.message || "Gagal mengirim laporan terjadwal.",
+        error.response?.data?.message || error.message || "Gagal mengirim laporan terjadwal.",
       );
     },
   });
@@ -114,6 +127,13 @@ export const LaporanPerJamScreen = () => {
     void setupLaporan6JamReminders();
   }, []);
   const handleBukaForm = (slot: any) => {
+    if (!deviceQuery.isLoading && !isDeviceApproved) {
+      Alert.alert(
+        "Perangkat Belum Disetujui",
+        "HP ini belum disetujui oleh admin. Daftarkan perangkat ini di menu Absensi agar dapat mengirim laporan terjadwal.",
+      );
+      return;
+    }
     setSelectedHour(slot.hour);
     setSelectedCheckpoint(slot.at);
     setModalVisible(true);
@@ -172,6 +192,29 @@ export const LaporanPerJamScreen = () => {
         Perbarui jadwal
       </Button>
       <ScrollView contentContainerStyle={styles.timelineContent}>
+        {!deviceQuery.isLoading && !isDeviceApproved && (
+          <View
+            style={{
+              backgroundColor: "#FFF4DA",
+              borderColor: "#F59E0B",
+              borderWidth: 1,
+              padding: 14,
+              borderRadius: 16,
+              marginBottom: 16,
+            }}
+          >
+            <Text style={{ fontWeight: "700", color: "#B45309", fontSize: 13 }}>
+              {deviceStatus === "PENDING"
+                ? "Perangkat Menunggu Persetujuan Admin"
+                : "Perangkat Belum Terdaftar"}
+            </Text>
+            <Text style={{ color: "#92400E", fontSize: 12, marginTop: 4, lineHeight: 18 }}>
+              {deviceStatus === "PENDING"
+                ? "Perangkat ini sedang menunggu persetujuan admin. Laporan terjadwal belum dapat dikirim."
+                : "HP ini belum terdaftar atau belum disetujui admin. Daftarkan HP ini pada menu Absensi agar dapat mengirim laporan."}
+            </Text>
+          </View>
+        )}
         <View
           style={{
             backgroundColor: "#E5F1EA",

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { api, getFileUrl } from '../../services/api';
 import { CalendarDays, Search, Clock, AlertTriangle, ArrowRight } from 'lucide-react';
 
 export const Route = createFileRoute('/_authenticated/jadwal')({
@@ -133,7 +133,7 @@ function JadwalPage() {
                       <td style={tdStyle}>
                         <div className="flex items-center gap-3">
                           {s.foto_profil ? (
-                            <img src={s.foto_profil} alt="" className="w-10 h-10 rounded-full object-cover" style={{ border: '1px solid var(--border)' }} />
+                            <img src={getFileUrl(s.foto_profil)} alt="" className="w-10 h-10 rounded-full object-cover" style={{ border: '1px solid var(--border)' }} />
                           ) : (
                             <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold"
                               style={{ background: 'rgba(30,215,96,0.15)', color: 'var(--accent)', border: '1px solid var(--accent)30' }}>

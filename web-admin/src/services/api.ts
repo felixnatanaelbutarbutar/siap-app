@@ -20,6 +20,34 @@ const getBaseUrl = (): string => {
 
 export const API_BASE_URL = getBaseUrl();
 
+export const getFileUrl = (url: string | null | undefined): string | undefined => {
+  if (!url) return undefined;
+  const clean = url.trim();
+  if (!clean) return undefined;
+
+  const base = API_BASE_URL.replace(/\/+$/, '');
+
+  const minioMatch = clean.match(/^https?:\/\/[^/]+:9000\/([^/]+)\/(.+)$/i);
+  if (minioMatch) {
+    return `${base}/storage/${minioMatch[1]}/${minioMatch[2]}`;
+  }
+
+  if (
+    clean.startsWith('http://') ||
+    clean.startsWith('https://') ||
+    clean.startsWith('blob:') ||
+    clean.startsWith('data:')
+  ) {
+    return clean;
+  }
+
+  if (clean.startsWith('/storage/')) {
+    return `${base}${clean}`;
+  }
+
+  return `${base}/storage/siap-storage/${clean.replace(/^\/+/, '')}`;
+};
+
 export const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
   (typeof window !== 'undefined'

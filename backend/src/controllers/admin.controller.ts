@@ -486,8 +486,20 @@ export const updateStaff = async (req: Request, res: Response): Promise<void> =>
     }
 
     const data: any = { ...parsed.data };
+    if (data.area_tugas_id === '') {
+      data.area_tugas_id = null;
+    }
+    if (data.area_tugas_id) {
+      const areaExists = await prisma.areaTugas.findUnique({ where: { id: data.area_tugas_id } });
+      if (!areaExists) {
+        res.status(400).json({ success: false, message: 'Area tugas tidak ditemukan.' });
+        return;
+      }
+    }
     if (data.password) {
       data.password_hash = await bcrypt.hash(data.password, 12);
+      delete data.password;
+    } else {
       delete data.password;
     }
 
@@ -499,11 +511,22 @@ export const updateStaff = async (req: Request, res: Response): Promise<void> =>
     const staff = await prisma.staff.update({
       where: { id },
       data,
-      select: { id: true, nik: true, nama: true, role: true, divisi: true, aktif: true },
+      select: {
+        id: true,
+        nik: true,
+        nama: true,
+        role: true,
+        divisi: true,
+        aktif: true,
+        area_tugas_id: true,
+        area_tugas: true,
+        foto_profil: true,
+      },
     });
 
     res.status(200).json({ success: true, message: 'Staff berhasil diupdate.', data: staff });
   } catch (error) {
+    logger.error('Error updateStaff:', error);
     res.status(500).json({ success: false, message: 'Terjadi kesalahan server.' });
   }
 };

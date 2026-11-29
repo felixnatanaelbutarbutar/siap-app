@@ -10,7 +10,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { WorkspaceDialog } from "./WorkspaceDialog";
-import { api } from "../services/api";
+import { api, getFileUrl } from "../services/api";
 
 const stamp = (v: any) =>
   v
@@ -145,7 +145,7 @@ export function WorkforceDetails({
                     >
                       {e.foto_url ? (
                         <img
-                          src={e.foto_url}
+                          src={getFileUrl(e.foto_url)}
                           alt={`Bukti ${e.jenis}`}
                           className="w-full h-56 object-contain"
                         />
@@ -543,7 +543,7 @@ export function WorkforceDetails({
           onClose={() => setPhoto(null)}
         >
           <img
-            src={photo}
+            src={getFileUrl(photo)}
             alt="Foto absensi diperbesar"
             className="w-full h-full object-contain min-h-[320px]"
           />

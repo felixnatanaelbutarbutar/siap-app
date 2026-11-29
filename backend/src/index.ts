@@ -39,7 +39,7 @@ const httpServer = http.createServer(app);
 initSocket(httpServer);
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
     origin: process.env.CORS_ALLOWED_ORIGINS?.split(',') || ['http://localhost:5173'],
@@ -60,6 +60,16 @@ app.get('/storage/:bucket/*', async (req, res) => {
   try {
     const objectKey = (req.params as any)[0];
     const buffer = await downloadFile(objectKey);
+    const ext = path.extname(objectKey).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+      '.pdf': 'application/pdf',
+    };
+    res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(buffer);
   } catch {

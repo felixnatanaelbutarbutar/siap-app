@@ -15,7 +15,7 @@ export async function saveOfflineEvidence(staffId:string,p:any) {
   if(position.mocked||position.coords.accuracy>50||Date.now()-position.timestamp>60000) throw Error('Lokasi offline belum akurat.');
   const id=`offline-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let uri='';
-  if(['MASUK','KELUAR'].includes(p.jenis)) {
+  if(p.foto_uri) {
     uri=`${BlobUtil.fs.dirs.DocumentDir}/${id}.jpg`;
     await BlobUtil.fs.cp(p.foto_uri.replace(/^file:\/\//,''),uri);
   }

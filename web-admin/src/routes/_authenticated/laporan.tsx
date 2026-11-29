@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { useNotificationStore } from "../../store/notificationStore";
-import { api } from "../../services/api";
+import { api, getFileUrl } from "../../services/api";
 import { Eye, CheckCircle2, XCircle, Clock } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/laporan")({
@@ -447,12 +447,12 @@ export function LaporanPage({
                       </div>
                       {item.foto_url && (
                         <a
-                          href={item.foto_url}
+                          href={getFileUrl(item.foto_url)}
                           target="_blank"
                           rel="noreferrer"
                         >
                           <img
-                            src={item.foto_url}
+                            src={getFileUrl(item.foto_url)}
                             alt="Bukti laporan terjadwal"
                             className="w-full h-44 object-contain rounded-lg"
                           />
@@ -547,7 +547,7 @@ export function LaporanPage({
                     {selectedLaporan.foto_urls.map((url: string, i: number) => (
                       <a
                         key={i}
-                        href={url}
+                        href={getFileUrl(url)}
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-xl overflow-hidden flex items-center justify-center"
@@ -557,7 +557,7 @@ export function LaporanPage({
                         }}
                       >
                         <img
-                          src={url}
+                          src={getFileUrl(url)}
                           alt={`Foto ${i + 1}`}
                           className="w-full h-full object-contain"
                           onError={(e) => {

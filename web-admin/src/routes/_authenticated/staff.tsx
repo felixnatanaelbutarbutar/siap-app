@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { api, getFileUrl } from '../../services/api';
 import { Pencil, UserPlus } from 'lucide-react';
 
 export const Route = createFileRoute('/_authenticated/staff')({
@@ -139,7 +139,7 @@ function StaffPage() {
                     <div className="flex items-center gap-3">
                       {staff.foto_profil ? (
                         <img
-                          src={staff.foto_profil}
+                          src={getFileUrl(staff.foto_profil)}
                           alt=""
                           className="w-8 h-8 rounded-full object-cover"
                           style={{ border: '1px solid var(--border)' }}

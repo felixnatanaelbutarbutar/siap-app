@@ -1,8 +1,19 @@
+jest.mock('web-push', () => ({
+  __esModule: true,
+  default: {
+    generateVAPIDKeys: jest.fn(() => ({ publicKey: 'test-pub', privateKey: 'test-priv' })),
+    setVapidDetails: jest.fn(),
+    sendNotification: jest.fn(async () => ({})),
+  },
+}));
+
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import sharp from 'sharp';
+import { createHash, generateKeyPairSync, sign } from 'crypto';
 import app from '../src/index';
 import { prisma } from '../src/lib/prisma';
+import { localDate } from '../src/services/workforce.service';
 import { mockStorageObjects } from './setup';
 import { uploadFile, StorageUploadError } from '../src/services/storage.service';
 
@@ -62,7 +73,13 @@ describe('Absensi & GPS API Tests', () => {
   });
 
   afterAll(async () => {
+    await prisma.deviceChallenge.deleteMany({ where: { staff_id: staffId } });
+    await prisma.registeredDevice.deleteMany({ where: { staff_id: staffId } });
     await prisma.absensi.deleteMany({ where: { staff_id: staffId } });
+    await prisma.shiftInstance.deleteMany({ where: { staff_id: staffId } });
+    await prisma.scheduleVersion.deleteMany({ where: { staff_id: staffId } });
+    await prisma.jadwalKerja.deleteMany({ where: { staff_id: staffId } });
+    await prisma.workforceAudit.deleteMany({ where: { actor_id: staffId } });
     await prisma.staff.deleteMany({ where: { id: staffId } });
     await prisma.areaTugas.deleteMany({ where: { id: areaId } });
   });
@@ -164,5 +181,98 @@ describe('Absensi & GPS API Tests', () => {
 
     expect(keluarRes.statusCode).toBe(200);
     expect(keluarRes.body.data.jenis).toBe('KELUAR');
+  });
+
+  it('menyimpan foto istirahat (mulai & selesai) dengan watermark + device proof yang valid', async () => {
+    const deviceKey = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    const device = await prisma.registeredDevice.create({
+      data: {
+        staff_id: staffId,
+        public_key: Buffer.from(deviceKey.publicKey).toString('base64'),
+        label: 'Pixel Break Test',
+        status: 'APPROVED',
+        reason: 'Test device',
+      },
+    });
+    const today = localDate();
+    const weekdays = ['AHAD', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'] as const;
+    const hariIni = weekdays[new Date(today + 'T12:00:00Z').getUTCDay()];
+    const fmtWibHm = (ms: number) =>
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
+
+    await prisma.jadwalKerja.create({
+      data: {
+        staff_id: staffId,
+        hari: hariIni,
+        jam_masuk: fmtWibHm(Date.now() - 3600000),
+        jam_keluar: fmtWibHm(Date.now() + 3 * 3600000),
+        aktif: true,
+      },
+    });
+
+    const photoHash = createHash('sha256').update(jpegBuffer).digest('hex');
+    const makeProof = async (action: string) => {
+      const chRes = await request(app)
+        .post('/devices/challenge')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ device_id: device.id, action });
+      expect(chRes.statusCode).toBe(200);
+      const payload = JSON.stringify({
+        nonce: chRes.body.data.nonce,
+        action,
+        lat: -6.2,
+        lng: 106.816666,
+        accuracy: 8,
+        captured_at: Date.now(),
+        mock: false,
+        photo_hash: photoHash,
+      });
+      const signature = sign('RSA-SHA256', Buffer.from(payload), deviceKey.privateKey).toString('base64');
+      return JSON.stringify({ challenge_id: chRes.body.data.id, payload, signature });
+    };
+
+    const masukRes = await request(app)
+      .post('/absensi/masuk')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Device-Proof', await makeProof('MASUK'))
+      .field('lat', '-6.2')
+      .field('lng', '106.816666')
+      .attach('foto', jpegBuffer, { filename: 'masuk.jpg', contentType: 'image/jpeg' });
+    expect(masukRes.statusCode).toBe(200);
+    expect(masukRes.body.data.foto_url).toContain('masuk.jpg');
+
+    const startBreakRes = await request(app)
+      .post('/absensi/mulai-istirahat')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Device-Proof', await makeProof('MULAI_ISTIRAHAT'))
+      .field('lat', '-6.2')
+      .field('lng', '106.816666')
+      .attach('foto', jpegBuffer, { filename: 'mulai_istirahat.jpg', contentType: 'image/jpeg' });
+    expect(startBreakRes.statusCode).toBe(200);
+    expect(startBreakRes.body.data.foto_url).toContain('mulai_istirahat.jpg');
+
+    const endBreakRes = await request(app)
+      .post('/absensi/selesai-istirahat')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Device-Proof', await makeProof('SELESAI_ISTIRAHAT'))
+      .field('lat', '-6.2')
+      .field('lng', '106.816666')
+      .attach('foto', jpegBuffer, { filename: 'selesai_istirahat.jpg', contentType: 'image/jpeg' });
+    expect(endBreakRes.statusCode).toBe(200);
+    expect(endBreakRes.body.data.foto_url).toContain('selesai_istirahat.jpg');
+
+    const keluarRes = await request(app)
+      .post('/absensi/keluar')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Device-Proof', await makeProof('KELUAR'))
+      .field('lat', '-6.2')
+      .field('lng', '106.816666')
+      .attach('foto', jpegBuffer, { filename: 'keluar.jpg', contentType: 'image/jpeg' });
+    expect(keluarRes.statusCode).toBe(200);
+    expect(keluarRes.body.data.foto_url).toContain('keluar.jpg');
   });
 });

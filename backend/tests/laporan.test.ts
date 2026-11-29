@@ -1,6 +1,16 @@
+jest.mock('web-push', () => ({
+  __esModule: true,
+  default: {
+    generateVAPIDKeys: jest.fn(() => ({ publicKey: 'test-pub', privateKey: 'test-priv' })),
+    setVapidDetails: jest.fn(),
+    sendNotification: jest.fn(async () => ({})),
+  },
+}));
+
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import sharp from 'sharp';
+import { generateKeyPairSync, sign } from 'crypto';
 import app from '../src/index';
 import { prisma } from '../src/lib/prisma';
 
@@ -67,6 +77,8 @@ describe('Laporan Harian & Per-Jam API Tests', () => {
   });
 
   afterAll(async () => {
+    await prisma.workforceAudit.deleteMany({ where: { actor_id: { in: [csStaffId, satpamStaffId] } } });
+    await prisma.registeredDevice.deleteMany({ where: { staff_id: { in: [csStaffId, satpamStaffId] } } });
     await prisma.laporanPerJam.deleteMany({ where: { staff_id: { in: [csStaffId, satpamStaffId] } } });
     await prisma.absensi.deleteMany({ where: { staff_id: { in: [csStaffId, satpamStaffId] } } });
     await prisma.laporan.deleteMany({ where: { staff_id: { in: [csStaffId, satpamStaffId] } } });
@@ -155,5 +167,123 @@ describe('Laporan Harian & Per-Jam API Tests', () => {
       .attach('foto', jpegBuffer, { filename: 'patroli9b.jpg', contentType: 'image/jpeg' });
 
     expect(dupRes.statusCode).toBe(400);
+  });
+
+  it('POST /laporan & /laporan/perjam menolak device baru/belum disetujui admin (403) dan mengizinkan device terdaftar', async () => {
+    const approvedKey = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    const newDeviceKey = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+
+    const approvedPubBase64 = Buffer.from(approvedKey.publicKey).toString('base64');
+    const newDevicePubBase64 = Buffer.from(newDeviceKey.publicKey).toString('base64');
+
+    await prisma.registeredDevice.create({
+      data: {
+        staff_id: csStaffId,
+        public_key: approvedPubBase64,
+        label: 'Samsung Galaxy A54',
+        status: 'APPROVED',
+        reason: 'HP Utama Kerja',
+      },
+    });
+
+    const buildProof = (staffId: string, pubBase64: string, privPem: string) => {
+      const payload = JSON.stringify({
+        staff_id: staffId,
+        action: 'LAPORAN',
+        timestamp: Date.now(),
+        nonce: `test-nonce-${Date.now()}`,
+      });
+      const sig = sign('RSA-SHA256', Buffer.from(payload), privPem).toString('base64');
+      return JSON.stringify({ public_key: pubBase64, payload, signature: sig });
+    };
+
+    // 1. Device baru (belum terdaftar/disetujui admin) ditolak 403
+    const newDeviceRes = await request(app)
+      .post('/laporan')
+      .set('Authorization', `Bearer ${csToken}`)
+      .set('X-Device-Proof', buildProof(csStaffId, newDevicePubBase64, newDeviceKey.privateKey))
+      .field('kategori', 'PEMBERSIHAN_AREA')
+      .field('judul', 'Laporan dari HP Baru')
+      .field('deskripsi', 'Mencoba kirim laporan menggunakan HP baru yang belum terdaftar.');
+
+    expect(newDeviceRes.statusCode).toBe(403);
+    expect(newDeviceRes.body.code).toBe('DEVICE_NOT_APPROVED');
+
+    // 2. Device baru juga ditolak di /laporan/perjam
+    const newDevicePerJamRes = await request(app)
+      .post('/laporan/perjam')
+      .set('Authorization', `Bearer ${satpamToken}`)
+      .set('X-Device-Proof', buildProof(satpamStaffId, newDevicePubBase64, newDeviceKey.privateKey))
+      .field('jam', '10')
+      .field('status_keamanan', 'AMAN')
+      .field('lat', '-6.2')
+      .field('lng', '106.8')
+      .attach('foto', jpegBuffer, { filename: 'patroli10.jpg', contentType: 'image/jpeg' });
+
+    expect(newDevicePerJamRes.statusCode).toBe(403);
+    expect(newDevicePerJamRes.body.code).toBe('DEVICE_NOT_APPROVED');
+
+    // 3. Device yang terdaftar dan disetujui admin berhasil mengirim laporan (status DRAFT agar bisa diuji update)
+    const approvedRes = await request(app)
+      .post('/laporan')
+      .set('Authorization', `Bearer ${csToken}`)
+      .set('X-Device-Proof', buildProof(csStaffId, approvedPubBase64, approvedKey.privateKey))
+      .field('kategori', 'PEMBERSIHAN_AREA')
+      .field('status', 'DRAFT')
+      .field('judul', 'Laporan dari HP Terdaftar')
+      .field('deskripsi', 'Laporan resmi dikirim dari HP utama yang sudah disetujui oleh admin.');
+
+    expect(approvedRes.statusCode).toBe(201);
+    expect(approvedRes.body.success).toBe(true);
+    const createdId = approvedRes.body.data.id;
+
+    // 4. Tanda tangan tidak valid / dipalsukan ditolak 403
+    const forgedPayload = JSON.stringify({
+      staff_id: csStaffId,
+      action: 'LAPORAN_UPDATE',
+      timestamp: Date.now(),
+      nonce: `forged-${Date.now()}`,
+    });
+    const forgedProof = JSON.stringify({
+      public_key: approvedPubBase64,
+      payload: forgedPayload,
+      signature: Buffer.from('invalid-signature').toString('base64'),
+    });
+    const forgedRes = await request(app)
+      .put(`/laporan/${createdId}`)
+      .set('Authorization', `Bearer ${csToken}`)
+      .set('X-Device-Proof', forgedProof)
+      .send({ status: 'SUBMITTED' });
+
+    expect(forgedRes.statusCode).toBe(403);
+    expect(forgedRes.body.code).toBe('DEVICE_NOT_APPROVED');
+
+    // 5. PUT /laporan/:id menggunakan device baru ditolak 403
+    const newDeviceUpdateRes = await request(app)
+      .put(`/laporan/${createdId}`)
+      .set('Authorization', `Bearer ${csToken}`)
+      .set('X-Device-Proof', buildProof(csStaffId, newDevicePubBase64, newDeviceKey.privateKey))
+      .send({ status: 'SUBMITTED' });
+
+    expect(newDeviceUpdateRes.statusCode).toBe(403);
+    expect(newDeviceUpdateRes.body.code).toBe('DEVICE_NOT_APPROVED');
+
+    // 6. PUT /laporan/:id menggunakan device terdaftar berhasil 200
+    const approvedUpdateRes = await request(app)
+      .put(`/laporan/${createdId}`)
+      .set('Authorization', `Bearer ${csToken}`)
+      .set('X-Device-Proof', buildProof(csStaffId, approvedPubBase64, approvedKey.privateKey))
+      .send({ judul: 'Laporan Terdaftar Update' });
+
+    expect(approvedUpdateRes.statusCode).toBe(200);
+    expect(approvedUpdateRes.body.success).toBe(true);
   });
 });

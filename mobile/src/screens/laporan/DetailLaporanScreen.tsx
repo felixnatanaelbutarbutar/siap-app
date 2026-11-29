@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { api } from '../../services/api';
+import { reportProof } from '../../services/device';
 import { colors, ui, Action, EmptyState, StatusBadge } from '../../ui';
 import { getFileUrl } from '../../utils/url';
 
@@ -24,12 +25,17 @@ export const DetailLaporanScreen = () => {
 
   const update = useMutation({
     retry: 0,
-    mutationFn: async (data: any) => (await api.put(`/laporan/${laporanId}`, data)).data.data,
+    mutationFn: async (data: any) => {
+      const proof = await reportProof('LAPORAN_UPDATE');
+      return (await api.put(`/laporan/${laporanId}`, data, {
+        headers: { 'X-Device-Proof': proof.header },
+      })).data.data;
+    },
     onSuccess: () => {
       setEditing(false);
       client.invalidateQueries({ queryKey: ['laporan'] });
     },
-    onError: (e: any) => Alert.alert('Belum tersimpan', e.response?.data?.message || 'Periksa koneksi lalu coba lagi.'),
+    onError: (e: any) => Alert.alert('Belum tersimpan', e.response?.data?.message || e.message || 'Periksa koneksi lalu coba lagi.'),
   });
 
   if (query.isPending) {

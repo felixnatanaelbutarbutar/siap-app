@@ -163,10 +163,10 @@ function StaffTambahPage() {
               <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
                 Area Tugas
               </label>
-              <select value={formArea} onChange={(e) => setFormArea(e.target.value)} style={inputStyle}>
-                <option value="">— Pilih Area —</option>
+              <select value={formArea} onChange={(e) => setFormArea(e.target.value)} className="cursor-pointer" style={inputStyle}>
+                <option value="" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>- Pilih Area -</option>
                 {areaList?.map((area: any) => (
-                  <option key={area.id} value={area.id}>
+                  <option key={area.id} value={area.id} style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
                     {area.nama}
                   </option>
                 ))}

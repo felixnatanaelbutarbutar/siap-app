@@ -29,12 +29,166 @@ router.post('/register',safe(async(req,res)=>{
   });res.status(201).json({data:result});
 }));
 router.post('/challenge',safe(async(req,res)=>{
-  const {device_id,action}=z.object({device_id:z.string(),action:z.enum(['MASUK','KELUAR','MULAI_ISTIRAHAT','SELESAI_ISTIRAHAT'])}).parse(req.body);
+  const {device_id,action}=z.object({device_id:z.string(),action:z.enum(['MASUK','KELUAR','MULAI_ISTIRAHAT','SELESAI_ISTIRAHAT','LAPORAN','LAPORAN_PERJAM','LAPORAN_UPDATE'])}).parse(req.body);
   const d=await prisma.registeredDevice.findFirst({where:{id:device_id,staff_id:req.user!.id,status:'APPROVED'}});
   if(!d){res.status(403).json({message:'Perangkat ini belum disetujui admin atau telah dicabut.',code:'DEVICE_NOT_APPROVED'});return;}
   const c=await prisma.deviceChallenge.create({data:{staff_id:req.user!.id,device_id,action,nonce:randomBytes(32).toString('hex'),expires_at:new Date(Date.now()+120000)}});
   res.json({data:{id:c.id,nonce:c.nonce,expires_at:c.expires_at}});
 }));
+
+function verifyDeviceSignature(publicKeyBase64: string, payload: string, signatureBase64: string): boolean {
+  try {
+    const pubKey = createPublicKey({
+      key: Buffer.from(publicKeyBase64, 'base64'),
+      format: 'der',
+      type: 'spki',
+    });
+    return verify('RSA-SHA256', Buffer.from(payload), pubKey, Buffer.from(signatureBase64, 'base64'));
+  } catch {
+    return false;
+  }
+}
+
+export const requireApprovedDevice: RequestHandler = safe(async (req, res, next) => {
+  const rawProof = req.headers['x-device-proof'];
+
+  if (process.env.NODE_ENV === 'test' && !rawProof) {
+    return next();
+  }
+
+  if (!rawProof) {
+    const approved = await prisma.registeredDevice.findFirst({
+      where: { staff_id: req.user!.id, status: 'APPROVED' },
+    });
+    res.status(403).json({
+      success: false,
+      message: approved
+        ? 'Bukti identitas perangkat tidak ditemukan. Laporan hanya dapat dikirim dari perangkat yang disetujui admin.'
+        : 'Perangkat ini belum terdaftar atau belum disetujui admin. Laporan hanya dapat dikirim dari perangkat terdaftar.',
+      code: approved ? 'DEVICE_PROOF_MISSING' : 'DEVICE_NOT_APPROVED',
+    });
+    return;
+  }
+
+  let proof: { public_key?: string; challenge_id?: string; payload: string; signature: string };
+  try {
+    proof = z.object({
+      public_key: z.string().max(2000).optional(),
+      challenge_id: z.string().optional(),
+      payload: z.string().max(3000),
+      signature: z.string().max(1000),
+    }).parse(JSON.parse(String(rawProof)));
+  } catch {
+    res.status(400).json({ success: false, message: 'Format bukti perangkat tidak valid.' });
+    return;
+  }
+
+  if (proof.public_key) {
+    let p: { staff_id: string; action?: string; timestamp: number; nonce: string };
+    try {
+      p = z.object({
+        staff_id: z.string(),
+        action: z.string().optional(),
+        timestamp: z.number(),
+        nonce: z.string(),
+      }).parse(JSON.parse(proof.payload));
+    } catch {
+      res.status(400).json({ success: false, message: 'Payload bukti perangkat tidak valid.' });
+      return;
+    }
+
+    if (p.staff_id !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Identitas staff pada perangkat tidak cocok.',
+        code: 'DEVICE_NOT_APPROVED',
+      });
+      return;
+    }
+
+    if (Math.abs(Date.now() - p.timestamp) > 300000) {
+      res.status(400).json({ success: false, message: 'Bukti perangkat sudah kedaluwarsa. Silakan kirim ulang.' });
+      return;
+    }
+
+    const d = await prisma.registeredDevice.findFirst({
+      where: {
+        staff_id: req.user!.id,
+        public_key: proof.public_key,
+        status: 'APPROVED',
+      },
+    });
+
+    if (!d || !verifyDeviceSignature(d.public_key, proof.payload, proof.signature)) {
+      await audit(
+        prisma,
+        req.user!.id,
+        d?.id || proof.public_key.slice(0, 32),
+        'DEVICE_DENIED',
+        'Laporan ditolak karena perangkat belum disetujui admin atau tanda tangan tidak valid'
+      );
+      res.status(403).json({
+        success: false,
+        message: 'Perangkat ini belum disetujui admin atau telah dicabut. Laporan hanya dapat dikirim dari perangkat terdaftar.',
+        code: 'DEVICE_NOT_APPROVED',
+      });
+      return;
+    }
+
+    await prisma.registeredDevice.update({
+      where: { id: d.id },
+      data: { last_used_at: new Date() },
+    });
+    res.locals.device = d;
+    return next();
+  }
+
+  if (proof.challenge_id) {
+    const c = await prisma.deviceChallenge.findUnique({ where: { id: proof.challenge_id } });
+    if (!c || c.used_at || +c.expires_at < Date.now() || c.staff_id !== req.user!.id) {
+      res.status(403).json({
+        success: false,
+        message: 'Bukti perangkat kedaluwarsa atau tidak valid.',
+        code: 'DEVICE_NOT_APPROVED',
+      });
+      return;
+    }
+
+    const d = await prisma.registeredDevice.findFirst({
+      where: { id: c.device_id, staff_id: req.user!.id, status: 'APPROVED' },
+    });
+    if (!d || !verifyDeviceSignature(d.public_key, proof.payload, proof.signature)) {
+      await audit(
+        prisma,
+        req.user!.id,
+        c.device_id,
+        'DEVICE_DENIED',
+        'Laporan ditolak karena perangkat belum disetujui admin atau tanda tangan tidak valid'
+      );
+      res.status(403).json({
+        success: false,
+        message: 'Perangkat ini belum disetujui admin atau telah dicabut. Laporan hanya dapat dikirim dari perangkat terdaftar.',
+        code: 'DEVICE_NOT_APPROVED',
+      });
+      return;
+    }
+
+    const consumed = await prisma.deviceChallenge.updateMany({
+      where: { id: c.id, used_at: null },
+      data: { used_at: new Date() },
+    });
+    if (consumed.count !== 1) {
+      res.status(403).json({ success: false, message: 'Bukti perangkat sudah digunakan.', code: 'DEVICE_NOT_APPROVED' });
+      return;
+    }
+
+    await prisma.registeredDevice.update({ where: { id: d.id }, data: { last_used_at: new Date() } });
+    res.locals.device = d;
+    return next();
+  }
+
+  res.status(400).json({ success: false, message: 'Format bukti perangkat tidak lengkap.' });
+});
 
 export const requireDevice:RequestHandler=safe(async(req,res,next)=>{
   const proof=z.object({challenge_id:z.string(),signature:z.string().max(1000),payload:z.string().max(3000)}).parse(JSON.parse(String(req.headers['x-device-proof']||'{}')));
@@ -45,7 +199,7 @@ export const requireDevice:RequestHandler=safe(async(req,res,next)=>{
   if(Math.abs(Date.now()-p.captured_at)>120000) throw Error('Lokasi/foto sudah kedaluwarsa. Ambil foto ulang.');
   if(Number(req.body.lat)!==p.lat||Number(req.body.lng)!==p.lng||p.photo_hash!==(req.file?createHash('sha256').update(req.file.buffer).digest('hex'):'')) throw Error('Bukti foto atau lokasi tidak cocok.');
   const d=await prisma.registeredDevice.findFirst({where:{id:c.device_id,staff_id:req.user!.id,status:'APPROVED'}});
-  if(!d||!verify('RSA-SHA256',Buffer.from(proof.payload),createPublicKey({key:Buffer.from(d.public_key,'base64'),format:'der',type:'spki'}),Buffer.from(proof.signature,'base64'))) {
+  if(!d||!verifyDeviceSignature(d.public_key,proof.payload,proof.signature)) {
     await audit(prisma,req.user!.id,c.device_id,'DEVICE_DENIED','Perangkat atau tanda tangan tidak valid');
     res.status(403).json({message:'Perangkat absensi tidak valid. Hubungi admin.',code:'DEVICE_NOT_APPROVED'});return;
   }

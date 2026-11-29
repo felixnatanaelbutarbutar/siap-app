@@ -13,7 +13,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { api, SOCKET_URL } from "../../services/api";
+import { api, getFileUrl, SOCKET_URL } from "../../services/api";
 import { useAuthStore } from "../../store/authStore";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -90,6 +90,7 @@ export function AbsensiPage({
               divisi: curr.staff.divisi,
               masuk: "-",
               istirahat: "-",
+              istirahatSelesai: "-",
               keluar: "-",
               masukMs: null,
               keluarMs: null,
@@ -101,6 +102,8 @@ export function AbsensiPage({
               lng: curr.lng,
               foto_masuk: null,
               foto_keluar: null,
+              foto_istirahat_mulai: null,
+              foto_istirahat_selesai: null,
             };
           }
           const dt = new Date(curr.waktu_server);
@@ -113,9 +116,12 @@ export function AbsensiPage({
           if (curr.jenis === "MULAI_ISTIRAHAT") {
             acc[curr.staff_id].istirahat = time;
             acc[curr.staff_id].istirahatMulaiMs = dt.getTime();
+            acc[curr.staff_id].foto_istirahat_mulai = curr.foto_url;
           }
           if (curr.jenis === "SELESAI_ISTIRAHAT") {
+            acc[curr.staff_id].istirahatSelesai = time;
             acc[curr.staff_id].istirahatSelesaiMs = dt.getTime();
+            acc[curr.staff_id].foto_istirahat_selesai = curr.foto_url;
           }
           if (curr.jenis === "KELUAR") {
             acc[curr.staff_id].keluar = time;
@@ -682,6 +688,14 @@ export function AbsensiPage({
                 label: `Foto Keluar (${selectedRow.keluar})`,
                 foto: selectedRow.foto_keluar,
               },
+              {
+                label: `Foto Mulai Istirahat (${selectedRow.istirahat})`,
+                foto: selectedRow.foto_istirahat_mulai,
+              },
+              {
+                label: `Foto Selesai Istirahat (${selectedRow.istirahatSelesai})`,
+                foto: selectedRow.foto_istirahat_selesai,
+              },
             ].map(({ label, foto }) => (
               <div key={label}>
                 <p
@@ -696,7 +710,7 @@ export function AbsensiPage({
                 >
                   {foto ? (
                     <img
-                      src={foto}
+                      src={getFileUrl(foto)}
                       alt={label}
                       className="w-full h-full object-contain max-h-[440px]"
                     />

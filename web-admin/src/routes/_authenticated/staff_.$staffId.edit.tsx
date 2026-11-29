@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { api, getFileUrl } from '../../services/api';
 import { ArrowLeft } from 'lucide-react';
 
 export const Route = createFileRoute('/_authenticated/staff_/$staffId/edit')({
@@ -41,18 +41,20 @@ function StaffEditPage() {
       const res = await api.get('/admin/staff');
       return res.data.data;
     },
+    refetchOnMount: 'always',
   });
 
   const staffDetail = useMemo(() => {
     return staffList?.find((s: any) => s.id === staffId);
   }, [staffList, staffId]);
 
-  const { data: areaList } = useQuery({
+  const { data: areaList, isLoading: areaLoading } = useQuery({
     queryKey: ['area-tugas-list'],
     queryFn: async () => {
       const res = await api.get('/admin/area-tugas');
       return res.data.data;
     },
+    refetchOnMount: 'always',
   });
 
   const [formNik, setFormNik] = useState('');
@@ -63,21 +65,21 @@ function StaffEditPage() {
   const [formStatus, setFormStatus] = useState(true);
   const [formFoto, setFormFoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [initialized, setInitialized] = useState(false);
+  const [initializedId, setInitializedId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (staffDetail && !initialized) {
+    if (staffDetail && initializedId !== staffDetail.id) {
       setFormNik(staffDetail.nik || '');
       setFormNama(staffDetail.nama || '');
       setFormDivisi(staffDetail.divisi || 'KEAMANAN');
       setFormArea(staffDetail.area_tugas_id || '');
       setFormStatus(Boolean(staffDetail.aktif));
-      setPreviewUrl(staffDetail.foto_profil || null);
-      setInitialized(true);
+      setPreviewUrl(getFileUrl(staffDetail.foto_profil) || null);
+      setInitializedId(staffDetail.id);
     }
-  }, [staffDetail, initialized]);
+  }, [staffDetail, initializedId]);
 
   useEffect(() => {
     if (!formFoto) return;
@@ -91,21 +93,37 @@ function StaffEditPage() {
     setErrorMsg(null);
     try {
       setSubmitting(true);
-      const formData = new FormData();
-      formData.append('nama', formNama.trim());
-      formData.append('divisi', formDivisi);
-      if (formArea) formData.append('area_tugas_id', formArea);
-      formData.append('aktif', String(formStatus));
-      if (formPassword) formData.append('password', formPassword);
-      if (formFoto) formData.append('foto_profil', formFoto);
+      const nextRole = getRoleFromDivisi(formDivisi);
 
-      await api.put(`/admin/staff/${staffId}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      if (formFoto) {
+        const formData = new FormData();
+        formData.append('nama', formNama.trim());
+        formData.append('divisi', formDivisi);
+        formData.append('role', nextRole);
+        formData.append('area_tugas_id', formArea || '');
+        formData.append('aktif', String(formStatus));
+        if (formPassword) formData.append('password', formPassword);
+        formData.append('foto_profil', formFoto);
 
-      await queryClient.invalidateQueries({ queryKey: ['staff-list'] });
-      await queryClient.invalidateQueries({ queryKey: ['staff-list-detail'] });
-      await queryClient.invalidateQueries({ queryKey: ['staff-list-jadwal'] });
+        await api.put(`/admin/staff/${staffId}`, formData);
+      } else {
+        await api.put(`/admin/staff/${staffId}`, {
+          nama: formNama.trim(),
+          divisi: formDivisi,
+          role: nextRole,
+          area_tugas_id: formArea || null,
+          aktif: formStatus,
+          ...(formPassword ? { password: formPassword } : {}),
+        });
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['staff-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff-list-detail'] }),
+        queryClient.invalidateQueries({ queryKey: ['staff-list-jadwal'] }),
+        queryClient.invalidateQueries({ queryKey: ['area-tugas-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
       navigate({ to: '/staff' });
     } catch (err: any) {
       setErrorMsg(err?.response?.data?.message || 'Gagal memperbarui data staff.');
@@ -254,11 +272,23 @@ function StaffEditPage() {
               <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
                 Area Tugas
               </label>
-              <select value={formArea} onChange={(e) => setFormArea(e.target.value)} style={inputStyle}>
-                <option value="">— Pilih Area —</option>
+              <select
+                value={formArea}
+                onChange={(e) => setFormArea(e.target.value)}
+                disabled={areaLoading}
+                className="cursor-pointer"
+                style={inputStyle}
+              >
+                <option value="" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
+                  {areaLoading ? 'Memuat area...' : '- Pilih Area -'}
+                </option>
                 {areaList?.map((area: any) => (
-                  <option key={area.id} value={area.id}>
-                    {area.nama}
+                  <option
+                    key={area.id}
+                    value={area.id}
+                    style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}
+                  >
+                    {area.nama}{area.aktif === false ? ' (Nonaktif)' : ''}
                   </option>
                 ))}
               </select>
@@ -270,11 +300,16 @@ function StaffEditPage() {
               <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
                 Divisi
               </label>
-              <select value={formDivisi} onChange={(e) => setFormDivisi(e.target.value)} style={inputStyle}>
-                <option value="KEAMANAN">Keamanan</option>
-                <option value="CLEANING_SERVICE">Cleaning Service</option>
-                <option value="UTILITY">Utility</option>
-                <option value="MANAJEMEN">Manajemen (Admin)</option>
+              <select
+                value={formDivisi}
+                onChange={(e) => setFormDivisi(e.target.value)}
+                className="cursor-pointer"
+                style={inputStyle}
+              >
+                <option value="KEAMANAN" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>Keamanan</option>
+                <option value="CLEANING_SERVICE" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>Cleaning Service</option>
+                <option value="UTILITY" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>Utility</option>
+                <option value="MANAJEMEN" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>Manajemen (Admin)</option>
               </select>
             </div>
             <div>

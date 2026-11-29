@@ -1,3 +1,12 @@
+jest.mock('web-push', () => ({
+  __esModule: true,
+  default: {
+    generateVAPIDKeys: jest.fn(() => ({ publicKey: 'test-pub', privateKey: 'test-priv' })),
+    setVapidDetails: jest.fn(),
+    sendNotification: jest.fn(async () => ({})),
+  },
+}));
+
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import sharp from 'sharp';
@@ -152,6 +161,42 @@ describe('Admin, Izin, Serah Terima & Security Integration Tests', () => {
       });
     expect(validRes.statusCode).toBe(201);
     createdStaffId = validRes.body.data.id;
+
+    // Buat area kedua untuk menguji penggantian area tugas saat edit staff
+    const secondArea = await prisma.areaTugas.create({
+      data: { nama: 'Test Area Workflow 2', lat: -6.21, lng: 106.82, radius_meter: 120 },
+    });
+
+    try {
+      // Update area tugas & divisi+role via JSON
+      const updateJsonRes = await request(app)
+        .put(`/admin/staff/${createdStaffId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          nama: 'Valid Pair CS Updated',
+          role: 'CS',
+          divisi: 'CLEANING_SERVICE',
+          area_tugas_id: secondArea.id,
+          aktif: true,
+        });
+      expect(updateJsonRes.statusCode).toBe(200);
+      expect(updateJsonRes.body.data.area_tugas_id).toBe(secondArea.id);
+      expect(updateJsonRes.body.data.divisi).toBe('CLEANING_SERVICE');
+
+      // Update area tugas kembali via multipart form & kosongkan menjadi null
+      const clearAreaRes = await request(app)
+        .put(`/admin/staff/${createdStaffId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .field('nama', 'Valid Pair CS Cleared')
+        .field('divisi', 'CLEANING_SERVICE')
+        .field('role', 'CS')
+        .field('area_tugas_id', '');
+      expect(clearAreaRes.statusCode).toBe(200);
+      expect(clearAreaRes.body.data.area_tugas_id).toBeNull();
+    } finally {
+      await prisma.staff.update({ where: { id: createdStaffId }, data: { area_tugas_id: null } }).catch(() => {});
+      await prisma.areaTugas.delete({ where: { id: secondArea.id } }).catch(() => {});
+    }
   });
 
   it('Izin workflow menolak file non-image dan mendukung create + admin review tanpa global.prisma', async () => {

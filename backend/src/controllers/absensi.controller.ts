@@ -239,8 +239,34 @@ export const absenKeluar = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-// ─── POST /absensi/mulai-istirahat ────────────────────────────────────────────
-export const mulaiIstirahat = async (req: Request, res: Response): Promise<void> => {
+// ─── Helper Unggah & Watermark Foto Absensi / Istirahat ───────────────────────
+const uploadAttendancePhoto = async (
+  file: Express.Multer.File,
+  staff: { id: string; nama: string; divisi: any; area_tugas?: { nama: string } | null },
+  lat: number,
+  lng: number,
+  waktuSekarang: Date,
+  tag: string
+): Promise<string> => {
+  const watermarkData: WatermarkData = {
+    nama: staff.nama,
+    divisi: staff.divisi,
+    tanggal_jam: format(waktuSekarang, 'dd-MM-yyyy HH:mm:ss'),
+    lat,
+    lng,
+    area_tugas: staff.area_tugas?.nama || 'Unknown Area',
+  };
+  const watermarkedBuffer = await addWatermark(file.buffer, watermarkData);
+  const filename = `absensi/${staff.id}/${format(waktuSekarang, 'yyyy-MM-dd')}/${Date.now()}_${tag}.jpg`;
+  return uploadFile(watermarkedBuffer, filename, 'image/jpeg');
+};
+
+const handleBreakAttendance = async (
+  req: Request,
+  res: Response,
+  jenis: typeof JenisAbsensi.MULAI_ISTIRAHAT | typeof JenisAbsensi.SELESAI_ISTIRAHAT
+): Promise<void> => {
+  const isStart = jenis === JenisAbsensi.MULAI_ISTIRAHAT;
   try {
     const user = req.user!;
     const parsed = koordinatSchema.safeParse(req.body);
@@ -248,102 +274,90 @@ export const mulaiIstirahat = async (req: Request, res: Response): Promise<void>
       res.status(400).json({ success: false, message: parsed.error.errors[0].message });
       return;
     }
-    const { lat, lng } = parsed.data;
+    const { lat, lng, akurasi_gps } = parsed.data;
 
     const { sudahMasuk, sudahKeluar, absensiHariIni } = await checkShiftAktif(user.id, res.locals.attendance?.shift_id);
     if (!sudahMasuk || sudahKeluar) {
-      res.status(400).json({ success: false, message: 'Tidak dapat istirahat saat tidak dalam shift.' });
+      res.status(400).json({
+        success: false,
+        message: isStart ? 'Tidak dapat istirahat saat tidak dalam shift.' : 'Shift tidak aktif.',
+      });
       return;
     }
 
-    const sedangIstirahat = absensiHariIni.filter(a => a.jenis === JenisAbsensi.MULAI_ISTIRAHAT).length > 
-                            absensiHariIni.filter(a => a.jenis === JenisAbsensi.SELESAI_ISTIRAHAT).length;
-                            
-    if (sedangIstirahat) {
+    const sedangIstirahat =
+      absensiHariIni.filter((a) => a.jenis === JenisAbsensi.MULAI_ISTIRAHAT).length >
+      absensiHariIni.filter((a) => a.jenis === JenisAbsensi.SELESAI_ISTIRAHAT).length;
+
+    if (isStart && sedangIstirahat) {
       res.status(400).json({ success: false, message: 'Anda sudah dalam status istirahat.' });
       return;
     }
-
-    const staff = await prisma.staff.findUnique({ where: { id: user.id } });
-    const absensi = await prisma.absensi.create({
-      data: {
-        staff_id: user.id,
-        ...res.locals.attendance,
-        jenis: JenisAbsensi.MULAI_ISTIRAHAT,
-        lat,
-        lng,
-        waktu_server: new Date(),
-      },
-    });
-
-    // Notify admin
-    getIO().to('admin').emit('absensi:new', {
-      staff_id: user.id,
-      nama: staff!.nama,
-      divisi: staff!.divisi,
-      jenis: JenisAbsensi.MULAI_ISTIRAHAT,
-      waktu: absensi.waktu_server,
-    });
-
-    res.status(200).json({ success: true, message: 'Mulai istirahat berhasil.', data: absensi });
-  } catch (error) {
-    logger.error('Error mulaiIstirahat:', error);
-    res.status(500).json({ success: false, message: 'Terjadi kesalahan internal.' });
-  }
-};
-
-// ─── POST /absensi/selesai-istirahat ──────────────────────────────────────────
-export const selesaiIstirahat = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const user = req.user!;
-    const parsed = koordinatSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ success: false, message: parsed.error.errors[0].message });
-      return;
-    }
-    const { lat, lng } = parsed.data;
-
-    const { sudahMasuk, sudahKeluar, absensiHariIni } = await checkShiftAktif(user.id, res.locals.attendance?.shift_id);
-    if (!sudahMasuk || sudahKeluar) {
-      res.status(400).json({ success: false, message: 'Shift tidak aktif.' });
-      return;
-    }
-
-    const sedangIstirahat = absensiHariIni.filter(a => a.jenis === JenisAbsensi.MULAI_ISTIRAHAT).length > 
-                            absensiHariIni.filter(a => a.jenis === JenisAbsensi.SELESAI_ISTIRAHAT).length;
-                            
-    if (!sedangIstirahat) {
+    if (!isStart && !sedangIstirahat) {
       res.status(400).json({ success: false, message: 'Anda tidak sedang istirahat.' });
       return;
     }
 
-    const staff = await prisma.staff.findUnique({ where: { id: user.id } });
+    const staff = await prisma.staff.findUnique({
+      where: { id: user.id },
+      include: { area_tugas: true },
+    });
+
+    const waktuSekarang = new Date();
+    const fotoUrl = req.file
+      ? await uploadAttendancePhoto(
+          req.file,
+          staff!,
+          lat,
+          lng,
+          waktuSekarang,
+          isStart ? 'mulai_istirahat' : 'selesai_istirahat'
+        )
+      : undefined;
+
     const absensi = await prisma.absensi.create({
       data: {
         staff_id: user.id,
         ...res.locals.attendance,
-        jenis: JenisAbsensi.SELESAI_ISTIRAHAT,
+        jenis,
+        foto_url: fotoUrl,
         lat,
         lng,
-        waktu_server: new Date(),
+        akurasi_gps,
+        waktu_server: waktuSekarang,
       },
     });
 
-    // Notify admin
     getIO().to('admin').emit('absensi:new', {
       staff_id: user.id,
       nama: staff!.nama,
       divisi: staff!.divisi,
-      jenis: JenisAbsensi.SELESAI_ISTIRAHAT,
+      jenis,
       waktu: absensi.waktu_server,
     });
 
-    res.status(200).json({ success: true, message: 'Selesai istirahat berhasil.', data: absensi });
+    res.status(200).json({
+      success: true,
+      message: isStart ? 'Mulai istirahat berhasil.' : 'Selesai istirahat berhasil.',
+      data: absensi,
+    });
   } catch (error) {
-    logger.error('Error selesaiIstirahat:', error);
+    logger.error(`Error ${isStart ? 'mulaiIstirahat' : 'selesaiIstirahat'}:`, error);
+    if (error instanceof StorageUploadError) {
+      res.status(503).json({ success: false, message: error.message, code: error.code });
+      return;
+    }
     res.status(500).json({ success: false, message: 'Terjadi kesalahan internal.' });
   }
 };
+
+// ─── POST /absensi/mulai-istirahat ────────────────────────────────────────────
+export const mulaiIstirahat = (req: Request, res: Response): Promise<void> =>
+  handleBreakAttendance(req, res, JenisAbsensi.MULAI_ISTIRAHAT);
+
+// ─── POST /absensi/selesai-istirahat ──────────────────────────────────────────
+export const selesaiIstirahat = (req: Request, res: Response): Promise<void> =>
+  handleBreakAttendance(req, res, JenisAbsensi.SELESAI_ISTIRAHAT);
 
 // ─── GET /absensi/hari-ini ────────────────────────────────────────────────────
 export const getAbsensiHariIni = async (req: Request, res: Response): Promise<void> => {

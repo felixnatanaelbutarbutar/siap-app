@@ -30,9 +30,25 @@ export async function attendanceProof(action:string,photoUri:string,capturedAt?:
   const position=await new Promise<any>((resolve,reject)=>Geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:15000,maximumAge:0}));
   if(position.mocked || position.coords.accuracy>50 || Date.now()-position.timestamp>60000) throw Error('Lokasi belum akurat atau sudah kedaluwarsa. Coba lagi di tempat terbuka.');
   const lat=position.coords.latitude,lng=position.coords.longitude;
-  const photo_hash=(action==='MASUK'||action==='KELUAR')?await ReactNativeBlobUtil.fs.hash(photoUri.replace(/^file:\/\//,''),'sha256'):'';
+  const photo_hash=photoUri?await ReactNativeBlobUtil.fs.hash(photoUri.replace(/^file:\/\//,''),'sha256'):'';
   const {data}=await api.post('/devices/challenge',{device_id:current.id,action});
   const payload=JSON.stringify({nonce:data.data.nonce,action,lat,lng,accuracy:position.coords.accuracy,captured_at:capturedAt??position.timestamp,mock:false,photo_hash});
   const signature=await native().sign(payload);
   return {lat,lng,header:JSON.stringify({challenge_id:data.data.id,payload,signature})};
+}
+
+export async function reportProof(action:string='LAPORAN') {
+  const {current,publicKey}=await getDeviceStatus();
+  if(!current || current.status!=='APPROVED') {
+    throw Error('Perangkat ini belum disetujui admin. Daftarkan perangkat Anda pada menu Absensi dan minta persetujuan admin.');
+  }
+  const staffId=useAuthStore.getState().user?.id;
+  const payload=JSON.stringify({
+    staff_id:staffId,
+    action,
+    timestamp:Date.now(),
+    nonce:`${Math.random().toString(36).slice(2)}-${Date.now()}`,
+  });
+  const signature=await native().sign(payload);
+  return {header:JSON.stringify({public_key:publicKey,payload,signature})};
 }

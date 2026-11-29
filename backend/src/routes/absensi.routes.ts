@@ -24,8 +24,8 @@ const roleLapangan = requireRole('SATPAM', 'CS', 'UTILITY');
 
 router.post('/masuk', roleLapangan, uploadImage.single('foto'), requireDevice, absenMasuk);
 router.post('/keluar', roleLapangan, uploadImage.single('foto'), requireDevice, absenKeluar);
-router.post('/mulai-istirahat', roleLapangan, requireDevice, mulaiIstirahat);
-router.post('/selesai-istirahat', roleLapangan, requireDevice, selesaiIstirahat);
+router.post('/mulai-istirahat', roleLapangan, uploadImage.single('foto'), requireDevice, mulaiIstirahat);
+router.post('/selesai-istirahat', roleLapangan, uploadImage.single('foto'), requireDevice, selesaiIstirahat);
 
 router.get('/hari-ini', roleLapangan, getAbsensiHariIni);
 router.get('/jadwal-hari-ini', roleLapangan, getJadwalHariIni);

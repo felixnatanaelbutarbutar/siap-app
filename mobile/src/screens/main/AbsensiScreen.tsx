@@ -228,7 +228,7 @@ export const AbsensiScreen = () => {
       };
       const endpoint = endpointMap[payload.jenis] || '/absensi/masuk';
 
-      if (payload.jenis === 'MASUK' || payload.jenis === 'KELUAR') {
+      if (payload.foto_uri) {
         const formData = new FormData();
         formData.append('lat', payload.lat.toString());
         formData.append('lng', payload.lng.toString());
