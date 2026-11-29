@@ -10,7 +10,7 @@ echo ========================================================================
 echo.
 
 :: 1. Deteksi IP Laptop
-echo [1/6] Mendeteksi Alamat IP Jaringan Laptop...
+echo [1/7] Mendeteksi Alamat IP Jaringan Laptop...
 for /f "usebackq tokens=*" %%i in (`powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notmatch 'vEthernet|Loopback|pseudo' -and $_.IPAddress -notmatch '169\.254\.' -and $_.IPAddress -notmatch '^127\.' } | Sort-Object -Property InterfaceMetric | Select-Object -First 1).IPAddress"`) do (
     set LAPTOP_IP=%%i
 )
@@ -23,8 +23,29 @@ if "%LAPTOP_IP%"=="" (
 )
 echo.
 
-:: 2. Pastikan Docker Desktop Menyala
-echo [2/6] Memeriksa Layanan Docker Desktop...
+:: 2. Pastikan File Konfigurasi dan Dependensi Lengkap
+echo [2/7] Memeriksa Konfigurasi dan Dependensi Project...
+if not exist backend\.env (
+    echo [INFO] Menyiapkan file backend\.env dari backend\.env.example...
+    copy backend\.env.example backend\.env >nul
+)
+if not exist backend\node_modules (
+    echo [INFO] Folder backend\node_modules belum ada. Menginstal dependensi backend...
+    cd backend
+    call npm install
+    cd ..
+)
+if not exist web-admin\node_modules (
+    echo [INFO] Folder web-admin\node_modules belum ada. Menginstal dependensi web-admin...
+    cd web-admin
+    call npm install
+    cd ..
+)
+echo [OK] Konfigurasi dan dependensi lengkap.
+echo.
+
+:: 3. Pastikan Docker Desktop Menyala
+echo [3/7] Memeriksa Layanan Docker Desktop...
 docker info >nul 2>&1
 if %errorlevel% equ 0 goto DOCKER_READY
 
@@ -44,8 +65,8 @@ if %errorlevel% neq 0 (
 echo [OK] Docker siap berjalan.
 echo.
 
-:: 3. Jalankan Database PostgreSQL & MinIO
-echo [3/6] Menghidupkan Database PostgreSQL dan MinIO Storage...
+:: 4. Jalankan Database PostgreSQL & MinIO
+echo [4/7] Menghidupkan Database PostgreSQL dan MinIO Storage...
 cd infra
 call docker compose up -d
 if %errorlevel% neq 0 (
@@ -55,21 +76,23 @@ cd ..
 echo [OK] Kontainer database dan storage aktif.
 echo.
 
-:: 4. Jalankan Migrasi Prisma Database
-echo [4/6] Memeriksa dan Menyelaraskan Basis Data Prisma...
+:: 5. Jalankan Migrasi Prisma Database dan Data Demo
+echo [5/7] Menyelaraskan Basis Data dan Data Awal Demo...
 cd backend
+call npx prisma generate
 call npx prisma migrate deploy
+call npm run prisma:seed:rich
 cd ..
-echo [OK] Database siap digunakan.
+echo [OK] Database dan data demo siap digunakan.
 echo.
 
-:: 5. Menjalankan Backend dan Web Admin
-echo [5/6] Menyalakan Backend Server Port 3000 dan Web Admin Port 5173...
+:: 6. Menyalakan Backend dan Web Admin
+echo [6/7] Menyalakan Backend Server Port 3000 dan Web Admin Port 5173...
 start "SIAP - Backend Server (Port 3000)" cmd /k "cd backend && npm run dev"
 start "SIAP - Web Admin (Port 5173)" cmd /k "cd web-admin && npm run dev -- --host"
 
-:: 6. Menyalakan Cloudflare Tunnel untuk Akses Internet / Beda Wi-Fi
-echo [6/6] Menghubungkan ke Cloudflare Tunnel (Akses Beda Wi-Fi / Paket Data 4G)...
+:: 7. Menyalakan Cloudflare Tunnel untuk Akses Internet / Beda Wi-Fi
+echo [7/7] Menghubungkan ke Cloudflare Tunnel (Akses Beda Wi-Fi / Paket Data 4G)...
 if not exist cloudflared.exe (
     echo [INFO] Mengunduh komponen Cloudflare Tunnel...
     powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile 'cloudflared.exe'"
