@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { api } from '../services/api';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import logoPpj from '../assets/logo-ppj.jpeg';
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -73,7 +74,13 @@ function LoginPage() {
 
         <div className="relative z-10">
           <div className="flex items-center gap-3.5 mb-12">
-            <BrandLogo variant="wordmark" tone="white" className="h-11 w-auto" />
+            <img
+              src={logoPpj}
+              alt="Logo PT Putera Persada Jaya"
+              className="w-12 h-12 rounded-full object-cover bg-white p-0.5 shadow-md flex-shrink-0"
+            />
+            <div className="h-8 w-px" style={{ background: 'rgba(255,255,255,0.18)' }} />
+            <BrandLogo variant="wordmark" tone="white" className="h-10 w-auto" />
             <span
               className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
               style={{
@@ -90,21 +97,34 @@ function LoginPage() {
             Sistem Informasi<br />
             <span style={{ color: '#1ed760' }}>Absensi</span> &<br />Pelaporan
           </h1>
-          <p className="text-base mb-12" style={{ color: '#b3b3b3', lineHeight: '1.6' }}>
+          <p className="text-base mb-10" style={{ color: '#b3b3b3', lineHeight: '1.6' }}>
             Platform manajemen kehadiran, pelaporan, dan operasional gedung yang terintegrasi secara real-time.
           </p>
 
-          <div className="flex gap-10">
-            {[
-              { num: '100+', label: 'Staff Aktif' },
-              { num: '24/7', label: 'Live Tracking' },
-              { num: 'Real-time', label: 'Monitoring' },
-            ].map((stat) => (
-              <div key={stat.label}>
-                <p className="text-2xl font-bold" style={{ color: '#1ed760' }}>{stat.num}</p>
-                <p className="text-sm" style={{ color: '#8a8a8a' }}>{stat.label}</p>
-              </div>
-            ))}
+          <div
+            className="inline-flex items-center gap-4 px-5 py-4 rounded-2xl"
+            style={{
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <img
+              src={logoPpj}
+              alt="PT Putera Persada Jaya"
+              className="w-12 h-12 rounded-full object-cover bg-white p-0.5 flex-shrink-0"
+            />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#1ed760' }}>
+                Portal Operasional Resmi
+              </p>
+              <p className="text-lg font-bold leading-snug" style={{ color: '#ffffff' }}>
+                PT Putera Persada Jaya
+              </p>
+              <p className="text-xs" style={{ color: '#9ca3af' }}>
+                puterapersadajaya.co.id
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -113,22 +133,34 @@ function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-8" style={{ background: 'var(--bg-surface)' }}>
         <div className="w-full max-w-sm">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-3 mb-10">
-            <BrandLogo variant="wordmark" tone="auto" className="h-9 w-auto" />
-            <span
-              className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
-              style={{
-                background: 'rgba(30,215,96,0.14)',
-                color: 'var(--accent)',
-                border: '1px solid var(--accent)30',
-              }}
-            >
-              Admin
-            </span>
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <img
+              src={logoPpj}
+              alt="Logo PT Putera Persada Jaya"
+              className="w-10 h-10 rounded-full object-cover bg-white p-0.5 shadow-sm flex-shrink-0"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <BrandLogo variant="wordmark" tone="auto" className="h-7 w-auto" />
+                <span
+                  className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                  style={{
+                    background: 'rgba(30,215,96,0.14)',
+                    color: 'var(--accent)',
+                    border: '1px solid var(--accent)30',
+                  }}
+                >
+                  Admin
+                </span>
+              </div>
+              <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                PT Putera Persada Jaya
+              </p>
+            </div>
           </div>
 
           <h2 className="text-2xl font-bold mb-1" style={{ color: 'var(--text-base)' }}>Selamat Datang</h2>
-          <p className="text-sm mb-8" style={{ color: 'var(--text-secondary)' }}>Masuk ke dashboard administrator</p>
+          <p className="text-sm mb-8" style={{ color: 'var(--text-secondary)' }}>Masuk ke dashboard administrator PT Putera Persada Jaya</p>
 
           {error && (
             <div

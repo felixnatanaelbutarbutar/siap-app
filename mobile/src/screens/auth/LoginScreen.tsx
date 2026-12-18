@@ -84,12 +84,23 @@ export const LoginScreen = () => {
       {/* HEADER SECTION (DYNAMIC GREEN) */}
       <Animated.View style={[styles.headerPanel, { opacity: logoAnim }]}>
         <View style={styles.headerContent}>
-          <Image
-            source={require('../../assets/logo-white.png')}
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
-          <Text style={styles.subtitle}>SISTEM INFORMASI ABSENSI PEGAWAI</Text>
+          <View style={styles.brandRow}>
+            <View style={styles.ppjLogoWrap}>
+              <Image
+                source={require('../../assets/logo-ppj.jpeg')}
+                style={styles.ppjLogo}
+                resizeMode="cover"
+              />
+            </View>
+            <View style={styles.brandDivider} />
+            <Image
+              source={require('../../assets/logo-white.png')}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
+          </View>
+          <Text style={styles.companyName}>PT PUTERA PERSADA JAYA</Text>
+          <Text style={styles.subtitle}>SISTEM INFORMASI ABSENSI &amp; PELAPORAN</Text>
         </View>
         
         {/* 3D WAVE SEPARATOR (Double Wave Illusion via Absolute Circles) */}
@@ -176,9 +187,9 @@ export const LoginScreen = () => {
       <Modal visible={showServerModal} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Alamat Server Laptop</Text>
+            <Text style={styles.modalTitle}>Alamat Server SIAP</Text>
             <Text style={styles.modalDesc}>
-              Masukkan IP laptop server saat ini (misal di Wi-Fi kantor atau Hotspot HP Anda).
+              Masukkan alamat server SIAP PT Putera Persada Jaya (contoh: https://puterapersadajaya.co.id/api atau http://43.133.136.49/api).
             </Text>
             <TextInput
               mode="outlined"
@@ -223,20 +234,56 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   headerContent: {
-    paddingHorizontal: 32,
-    marginTop: -30,
+    paddingHorizontal: 28,
+    marginTop: -24,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  ppjLogoWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#ffffff',
+    padding: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  ppjLogo: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  brandDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: 'rgba(255,255,255,0.35)',
   },
   logoImage: {
-    width: 210,
-    height: 64,
+    width: 155,
+    height: 48,
     alignSelf: 'flex-start',
   },
+  companyName: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#ffffff',
+    letterSpacing: 0.8,
+    marginTop: 14,
+  },
   subtitle: {
-    fontSize: 14,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#4ae176',
+    color: '#b7f5c8',
     letterSpacing: 1,
-    marginTop: 8,
+    marginTop: 4,
   },
   waveWrapper: {
     position: 'absolute',

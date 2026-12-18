@@ -23,7 +23,7 @@ class SocketService {
       this.socket = null;
     }
 
-    const currentUrl = getApiBaseUrl();
+    const currentUrl = getApiBaseUrl().replace(/\/api\/?$/, '');
     this.socket = io(currentUrl, {
       auth: { token },
       transports: ['websocket', 'polling'],

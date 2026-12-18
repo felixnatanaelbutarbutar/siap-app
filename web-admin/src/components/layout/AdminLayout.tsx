@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useNotificationStore } from "../../store/notificationStore";
 import { BrandLogo } from "../BrandLogo";
+import logoPpj from "../../assets/logo-ppj.jpeg";
 
 export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
@@ -98,16 +99,21 @@ export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         }}
       >
         <div className="flex items-center gap-2.5">
+          <img
+            src={logoPpj}
+            alt="PT Putera Persada Jaya"
+            className="w-7 h-7 rounded-full object-cover bg-white p-0.5 flex-shrink-0"
+          />
           <BrandLogo variant="wordmark" className="h-6 w-auto" />
           <span
-            className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
             style={{
               background: "rgba(30,215,96,0.14)",
               color: "var(--accent)",
               border: "1px solid var(--accent)30",
             }}
           >
-            Admin
+            PPJ
           </span>
         </div>
         <button
@@ -148,17 +154,30 @@ export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {/* Logo */}
         <div
-          className="h-16 flex items-center justify-between gap-2 px-5"
+          className="h-16 flex items-center justify-between gap-2 px-4"
           style={{ borderBottom: "1px solid var(--border)" }}
         >
           <Link
             to="/dashboard"
-            className="flex items-center focus:outline-none"
+            className="flex items-center gap-2.5 focus:outline-none min-w-0"
           >
-            <BrandLogo variant="wordmark" className="h-7 w-auto" />
+            <img
+              src={logoPpj}
+              alt="PT Putera Persada Jaya"
+              className="w-8 h-8 rounded-full object-cover bg-white p-0.5 flex-shrink-0 shadow-sm"
+            />
+            <div className="min-w-0">
+              <BrandLogo variant="wordmark" className="h-5 w-auto" />
+              <p
+                className="text-[10px] font-medium truncate mt-0.5"
+                style={{ color: "var(--text-dim)" }}
+              >
+                Putera Persada Jaya
+              </p>
+            </div>
           </Link>
           <span
-            className="text-[11px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
             style={{
               background: "rgba(30,215,96,0.15)",
               color: "var(--accent)",

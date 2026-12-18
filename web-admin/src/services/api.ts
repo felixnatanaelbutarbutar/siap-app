@@ -5,6 +5,9 @@ const getBaseUrl = (): string => {
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
   }
+  if (import.meta.env.PROD) {
+    return '/api';
+  }
   if (typeof window !== 'undefined') {
     // Jika diakses via Cloudflare Tunnel atau HTTPS, arahkan ke proxy /api Vite
     if (window.location.hostname.includes('trycloudflare.com') || window.location.protocol === 'https:') {
@@ -51,7 +54,7 @@ export const getFileUrl = (url: string | null | undefined): string | undefined =
 export const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
   (typeof window !== 'undefined'
-    ? (window.location.hostname.includes('trycloudflare.com') || window.location.protocol === 'https:'
+    ? (import.meta.env.PROD || window.location.hostname.includes('trycloudflare.com') || window.location.protocol === 'https:'
         ? window.location.origin
         : `${window.location.protocol}//${window.location.hostname}:3000`)
     : 'http://localhost:3000');

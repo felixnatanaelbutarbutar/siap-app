@@ -78,13 +78,18 @@ app.get('/storage/:bucket/*', async (req, res) => {
 });
 
 app.get('/download/siap.apk', (_req, res) => {
-  const rootApk = path.resolve(__dirname, '../../SIAP_Aplikasi_Mobile.apk');
-  const releaseApk = path.resolve(__dirname, '../../mobile/android/app/build/outputs/apk/release/app-release.apk');
-  const target = fs.existsSync(rootApk) ? rootApk : releaseApk;
-  if (fs.existsSync(target)) {
+  const candidates = [
+    process.env.APK_PATH,
+    '/app/releases/SIAP_Aplikasi_Mobile.apk',
+    path.resolve(__dirname, '../../releases/SIAP_Aplikasi_Mobile.apk'),
+    path.resolve(__dirname, '../../SIAP_Aplikasi_Mobile.apk'),
+    path.resolve(__dirname, '../../mobile/android/app/build/outputs/apk/release/app-release.apk'),
+  ].filter(Boolean) as string[];
+  const target = candidates.find((p) => fs.existsSync(p));
+  if (target) {
     res.download(target, 'SIAP_Aplikasi_Mobile.apk');
   } else {
-    res.status(404).send('Berkas APK belum siap.');
+    res.status(404).send('Berkas APK belum tersedia di server.');
   }
 });
 

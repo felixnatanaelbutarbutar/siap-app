@@ -1,42 +1,42 @@
 # SIAP Backend Dockerfile (Production)
-# Build: docker build -t siap-backend .
-# Run: docker run -p 3000:3000 --env-file .env.production siap-backend
-
 FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# OpenSSL diperlukan oleh Prisma di Alpine Linux
+RUN apk add --no-cache openssl tzdata
+
 # Copy package files
 COPY package*.json ./
-RUN npm ci --only=production=false
+RUN npm ci
 
 # Copy source
 COPY . .
 
-# Generate Prisma client
-RUN npx prisma generate
-
-# Build TypeScript
-RUN npm run build
+# Generate Prisma client & build TypeScript
+RUN npx prisma generate && npm run build
 
 # ─── Production stage ──────────────────────────────────────────────────────────
 FROM node:20-alpine AS production
 
 WORKDIR /app
 
+RUN apk add --no-cache openssl tzdata
+
 # Install only production dependencies
 COPY package*.json ./
-RUN npm ci --only=production && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Copy built files
+# Copy built files & Prisma client
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
-# Copy prisma schema for migrations
+# Copy prisma schema & migrations
 COPY prisma ./prisma
 
-# Create logs directory
-RUN mkdir -p /app/logs && chown -R node:node /app
+# Create logs and releases directories
+RUN mkdir -p /app/logs /app/releases && chown -R node:node /app
 
 USER node
 

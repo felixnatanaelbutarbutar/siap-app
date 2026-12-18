@@ -34,8 +34,10 @@ mobile/android/local.properties
 mobile/ios/Pods/
 mobile/ios/build/
 
-# Infra secrets
+# Infra secrets & backups
 infra/.env
+infra/.env.production
+infra/backups/
 .vapid-keys.json
 
 # Local caches & agent settings

@@ -2,7 +2,7 @@ import axios from 'axios';
 import EncryptedStorage from 'react-native-encrypted-storage';
 import { updateStorageBase } from '../utils/url';
 
-export const DEFAULT_SERVER_URL = 'http://192.168.1.10:3000';
+export const DEFAULT_SERVER_URL = 'http://43.133.136.49/api';
 export let API_BASE_URL = DEFAULT_SERVER_URL;
 
 export const api = axios.create({
@@ -33,7 +33,12 @@ export const setApiBaseUrl = async (url: string): Promise<string> => {
   if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
     clean = `http://${clean}`;
   }
-  if (!clean.includes(':', clean.indexOf('://') + 3) && !clean.includes('.trycloudflare.com') && !clean.includes('.loca.lt')) {
+  const afterScheme = clean.slice(clean.indexOf('://') + 3);
+  const hostPart = afterScheme.split('/')[0];
+  const hasPort = hostPart.includes(':');
+  const hasPath = afterScheme.includes('/');
+  const isPrivateIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost$)/.test(hostPart);
+  if (clean.startsWith('http://') && !hasPort && !hasPath && isPrivateIp) {
     clean = `${clean}:3000`;
   }
   API_BASE_URL = clean;
