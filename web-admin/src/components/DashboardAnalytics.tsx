@@ -242,9 +242,9 @@ export function DashboardAnalytics() {
         {[
           {
             title: "Kehadiran hari ini",
-            value: c ? `${c.present} / ${c.due}` : "—",
+            value: c ? `${c.present} / ${c.due}` : "-",
             foot: c
-              ? `${c.rate ?? "—"}% dari shift yang sudah dimulai, di luar cuti`
+              ? `${c.rate ?? "-"}% dari shift yang sudah dimulai, di luar cuti`
               : "Menyiapkan data jadwal",
             icon: Users,
             color: COLORS.green,
@@ -253,7 +253,7 @@ export function DashboardAnalytics() {
           },
           {
             title: "Perlu cek kehadiran",
-            value: c ? c.waiting + c.absent : "—",
+            value: c ? c.waiting + c.absent : "-",
             foot: c
               ? `${c.waiting} belum absen · ${c.absent} tidak hadir`
               : "Berdasarkan jadwal, bukan jumlah akun",
@@ -268,7 +268,7 @@ export function DashboardAnalytics() {
           },
           {
             title: "Terlambat hari ini",
-            value: c ? c.late : "—",
+            value: c ? c.late : "-",
             foot: "Melewati toleransi pada jadwal shift",
             icon: ArrowDownRight,
             color: COLORS.red,
@@ -281,7 +281,7 @@ export function DashboardAnalytics() {
           },
           {
             title: "Cuti & izin hari ini",
-            value: c ? c.leave : "—",
+            value: c ? c.leave : "-",
             foot: "Disetujui • tidak dihitung sebagai mangkir",
             icon: CalendarDays,
             color: COLORS.blue,
@@ -318,7 +318,7 @@ export function DashboardAnalytics() {
         >
           <div className="flex items-baseline gap-3 mb-4">
             <strong className="text-3xl font-bold tracking-tight">
-              {q.isLoading ? "—" : totals.present}
+              {q.isLoading ? "-" : totals.present}
             </strong>
             <span
               className="text-xs"
@@ -655,7 +655,7 @@ export function DashboardAnalytics() {
                 >
                   {item.label}
                 </span>
-                <strong>{item.value ?? "—"}</strong>
+                <strong>{item.value ?? "-"}</strong>
               </div>
               <ArrowUpRight size={17} />
             </a>

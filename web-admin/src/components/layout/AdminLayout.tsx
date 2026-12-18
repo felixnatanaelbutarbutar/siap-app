@@ -102,7 +102,7 @@ export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
           <img
             src={logoPpj}
             alt="PT Putera Persada Jaya"
-            className="w-7 h-7 rounded-full object-cover bg-white p-0.5 flex-shrink-0"
+            className="w-8 h-8 rounded-full object-cover bg-white p-0.5 flex-shrink-0"
           />
           <BrandLogo variant="wordmark" className="h-6 w-auto" />
           <span
@@ -164,7 +164,7 @@ export const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             <img
               src={logoPpj}
               alt="PT Putera Persada Jaya"
-              className="w-8 h-8 rounded-full object-cover bg-white p-0.5 flex-shrink-0 shadow-sm"
+              className="w-10 h-10 rounded-full object-cover bg-white p-0.5 flex-shrink-0 shadow-sm"
             />
             <div className="min-w-0">
               <BrandLogo variant="wordmark" className="h-5 w-auto" />

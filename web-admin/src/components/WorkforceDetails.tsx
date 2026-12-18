@@ -56,7 +56,7 @@ export function WorkforceDetails({
       {values.map(([name, value]) => (
         <div key={name}>
           <dt>{name}</dt>
-          <dd>{value ?? "—"}</dd>
+          <dd>{value ?? "-"}</dd>
         </div>
       ))}
     </dl>
@@ -180,7 +180,7 @@ export function WorkforceDetails({
                         <p className="flex gap-2">
                           <MapPin size={14} className="shrink-0" />
                           {e.lat?.toFixed(6)}, {e.lng?.toFixed(6)} • ±
-                          {e.akurasi_gps ?? "—"} m
+                          {e.akurasi_gps ?? "-"} m
                         </p>
                         <p className="flex gap-2">
                           <ShieldCheck size={14} className="shrink-0" />
@@ -327,7 +327,7 @@ export function WorkforceDetails({
               <div className="grid grid-cols-2 gap-4 mb-5">
                 <div>
                   <strong className="text-3xl">
-                    {impact?.calendar_days ?? "—"}
+                    {impact?.calendar_days ?? "-"}
                   </strong>
                   <p
                     className="text-xs mt-1"
@@ -341,7 +341,7 @@ export function WorkforceDetails({
                     className="text-3xl"
                     style={{ color: "var(--accent)" }}
                   >
-                    {impact?.dates.length ?? "—"}
+                    {impact?.dates.length ?? "-"}
                   </strong>
                   <p
                     className="text-xs mt-1"
@@ -385,7 +385,7 @@ export function WorkforceDetails({
                       className="block text-xs mt-1"
                       style={{ color: "var(--text-secondary)" }}
                     >
-                      {o.tanggal_mulai.slice(0, 10)} —{" "}
+                      {o.tanggal_mulai.slice(0, 10)} -{" "}
                       {o.tanggal_selesai.slice(0, 10)}
                     </span>
                   </p>

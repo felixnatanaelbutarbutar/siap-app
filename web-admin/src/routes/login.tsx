@@ -74,13 +74,7 @@ function LoginPage() {
 
         <div className="relative z-10">
           <div className="flex items-center gap-3.5 mb-12">
-            <img
-              src={logoPpj}
-              alt="Logo PT Putera Persada Jaya"
-              className="w-12 h-12 rounded-full object-cover bg-white p-0.5 shadow-md flex-shrink-0"
-            />
-            <div className="h-8 w-px" style={{ background: 'rgba(255,255,255,0.18)' }} />
-            <BrandLogo variant="wordmark" tone="white" className="h-10 w-auto" />
+            <BrandLogo variant="wordmark" tone="white" className="h-11 w-auto" />
             <span
               className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
               style={{
@@ -112,16 +106,16 @@ function LoginPage() {
             <img
               src={logoPpj}
               alt="PT Putera Persada Jaya"
-              className="w-12 h-12 rounded-full object-cover bg-white p-0.5 flex-shrink-0"
+              className="w-16 h-16 rounded-full object-cover bg-white p-1 flex-shrink-0 shadow-md"
             />
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#1ed760' }}>
                 Portal Operasional Resmi
               </p>
-              <p className="text-lg font-bold leading-snug" style={{ color: '#ffffff' }}>
+              <p className="text-xl font-bold leading-snug" style={{ color: '#ffffff' }}>
                 PT Putera Persada Jaya
               </p>
-              <p className="text-xs" style={{ color: '#9ca3af' }}>
+              <p className="text-xs mt-0.5" style={{ color: '#9ca3af' }}>
                 puterapersadajaya.co.id
               </p>
             </div>
@@ -133,11 +127,11 @@ function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-8" style={{ background: 'var(--bg-surface)' }}>
         <div className="w-full max-w-sm">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-3 mb-8">
+          <div className="lg:hidden flex items-center gap-3.5 mb-8">
             <img
               src={logoPpj}
               alt="Logo PT Putera Persada Jaya"
-              className="w-10 h-10 rounded-full object-cover bg-white p-0.5 shadow-sm flex-shrink-0"
+              className="w-12 h-12 rounded-full object-cover bg-white p-1 shadow-sm flex-shrink-0"
             />
             <div>
               <div className="flex items-center gap-2">
@@ -241,7 +235,7 @@ function LoginPage() {
 
           <div className="mt-10 pt-6 text-center" style={{ borderTop: '1px solid var(--border)' }}>
             <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-              © 2026 SIAP — Botap Teknologi Cerdas
+              © 2026 SIAP - Botap Teknologi Cerdas
             </p>
           </div>
         </div>
