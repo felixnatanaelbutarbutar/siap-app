@@ -73,18 +73,26 @@ function LoginPage() {
         }} />
 
         <div className="relative z-10">
-          <div className="flex items-center gap-3.5 mb-12">
-            <BrandLogo variant="wordmark" tone="white" className="h-11 w-auto" />
-            <span
-              className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
-              style={{
-                background: 'rgba(30,215,96,0.14)',
-                color: '#1ed760',
-                border: '1px solid rgba(30,215,96,0.3)',
-              }}
-            >
-              Command Center
-            </span>
+          <div className="flex items-center gap-6 mb-10">
+            <img
+              src={logoPpj}
+              alt="Logo PT Putera Persada Jaya"
+              className="w-40 h-40 rounded-full object-cover bg-white p-1.5 shadow-xl flex-shrink-0"
+            />
+            <div className="h-24 w-px flex-shrink-0" style={{ background: 'rgba(255,255,255,0.2)' }} />
+            <div className="flex flex-col items-start gap-2.5">
+              <BrandLogo variant="wordmark" tone="white" className="h-14 w-auto" />
+              <span
+                className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full"
+                style={{
+                  background: 'rgba(30,215,96,0.14)',
+                  color: '#1ed760',
+                  border: '1px solid rgba(30,215,96,0.3)',
+                }}
+              >
+                Command Center
+              </span>
+            </div>
           </div>
 
           <h1 className="text-5xl font-bold leading-tight mb-4" style={{ color: '#ffffff' }}>
@@ -96,29 +104,22 @@ function LoginPage() {
           </p>
 
           <div
-            className="inline-flex items-center gap-4 px-5 py-4 rounded-2xl"
+            className="inline-flex flex-col gap-0.5 px-5 py-3.5 rounded-xl"
             style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              backdropFilter: 'blur(8px)',
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderLeft: '3px solid #1ed760',
             }}
           >
-            <img
-              src={logoPpj}
-              alt="PT Putera Persada Jaya"
-              className="w-16 h-16 rounded-full object-cover bg-white p-1 flex-shrink-0 shadow-md"
-            />
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#1ed760' }}>
-                Portal Operasional Resmi
-              </p>
-              <p className="text-xl font-bold leading-snug" style={{ color: '#ffffff' }}>
-                PT Putera Persada Jaya
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: '#9ca3af' }}>
-                puterapersadajaya.co.id
-              </p>
-            </div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#1ed760' }}>
+              Portal Operasional Resmi
+            </p>
+            <p className="text-xl font-bold leading-snug" style={{ color: '#ffffff' }}>
+              PT Putera Persada Jaya
+            </p>
+            <p className="text-xs" style={{ color: '#9ca3af' }}>
+              puterapersadajaya.co.id
+            </p>
           </div>
         </div>
       </div>
@@ -127,15 +128,16 @@ function LoginPage() {
       <div className="flex-1 flex items-center justify-center p-8" style={{ background: 'var(--bg-surface)' }}>
         <div className="w-full max-w-sm">
           {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-3.5 mb-8">
+          <div className="lg:hidden flex items-center gap-4 mb-8">
             <img
               src={logoPpj}
               alt="Logo PT Putera Persada Jaya"
-              className="w-12 h-12 rounded-full object-cover bg-white p-1 shadow-sm flex-shrink-0"
+              className="w-24 h-24 rounded-full object-cover bg-white p-1 shadow-md flex-shrink-0"
             />
+            <div className="h-14 w-px flex-shrink-0" style={{ background: 'var(--border-bright)' }} />
             <div>
               <div className="flex items-center gap-2">
-                <BrandLogo variant="wordmark" tone="auto" className="h-7 w-auto" />
+                <BrandLogo variant="wordmark" tone="auto" className="h-8 w-auto" />
                 <span
                   className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
                   style={{
@@ -147,7 +149,7 @@ function LoginPage() {
                   Admin
                 </span>
               </div>
-              <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-sm font-bold mt-1" style={{ color: 'var(--text-base)' }}>
                 PT Putera Persada Jaya
               </p>
             </div>
