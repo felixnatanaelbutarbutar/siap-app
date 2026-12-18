@@ -2,7 +2,10 @@ import axios from 'axios';
 import EncryptedStorage from 'react-native-encrypted-storage';
 import { updateStorageBase } from '../utils/url';
 
-export const DEFAULT_SERVER_URL = 'http://43.133.136.49/api';
+export const PRIMARY_SERVER_URL = 'https://puterapersadajaya.co.id/api';
+export const FALLBACK_SERVER_URL = 'http://43.133.136.49/api';
+export const DEFAULT_SERVER_URL = FALLBACK_SERVER_URL;
+
 export let API_BASE_URL = DEFAULT_SERVER_URL;
 
 export const api = axios.create({
@@ -12,43 +15,42 @@ export const api = axios.create({
 
 export const getApiBaseUrl = (): string => API_BASE_URL;
 
+const applyBaseUrl = (url: string): string => {
+  API_BASE_URL = url;
+  api.defaults.baseURL = url;
+  updateStorageBase(url);
+  return url;
+};
+
 export const initApiBaseUrl = async (): Promise<string> => {
+  // Coba koneksi ke domain utama HTTPS lebih dulu; jika DNS/SSL belum aktif, otomatis pakai IP VPS
   try {
-    const saved = await EncryptedStorage.getItem('custom_server_url');
-    if (saved && saved.trim()) {
-      API_BASE_URL = saved.trim();
-      api.defaults.baseURL = API_BASE_URL;
-      updateStorageBase(API_BASE_URL);
-      return API_BASE_URL;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${PRIMARY_SERVER_URL}/health`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      return applyBaseUrl(PRIMARY_SERVER_URL);
     }
-  } catch {}
-  API_BASE_URL = DEFAULT_SERVER_URL;
-  api.defaults.baseURL = API_BASE_URL;
-  updateStorageBase(API_BASE_URL);
-  return API_BASE_URL;
+  } catch {
+    // Domain belum aktif atau DNS belum propagasi -> gunakan IP VPS langsung
+  }
+  return applyBaseUrl(FALLBACK_SERVER_URL);
 };
 
 export const setApiBaseUrl = async (url: string): Promise<string> => {
   let clean = url.trim().replace(/\/+$/, '');
   if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-    clean = `http://${clean}`;
+    clean = `https://${clean}`;
   }
-  const afterScheme = clean.slice(clean.indexOf('://') + 3);
-  const hostPart = afterScheme.split('/')[0];
-  const hasPort = hostPart.includes(':');
-  const hasPath = afterScheme.includes('/');
-  const isPrivateIp = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost$)/.test(hostPart);
-  if (clean.startsWith('http://') && !hasPort && !hasPath && isPrivateIp) {
-    clean = `${clean}:3000`;
-  }
-  API_BASE_URL = clean;
-  api.defaults.baseURL = clean;
-  await EncryptedStorage.setItem('custom_server_url', clean);
-  updateStorageBase(clean);
-  return clean;
+  return applyBaseUrl(clean);
 };
 
 // Initialize immediately
+applyBaseUrl(DEFAULT_SERVER_URL);
 void initApiBaseUrl();
 
 api.interceptors.request.use(
@@ -66,8 +68,13 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Jika domain utama gagal karena jaringan/DNS, otomatis fallback ke IP VPS
+    if (!error.response && API_BASE_URL === PRIMARY_SERVER_URL) {
+      applyBaseUrl(FALLBACK_SERVER_URL);
+    }
     if (error.response?.status === 401) {
-      // Penanganan token tidak aktif dikelola oleh store / layar login
+      await EncryptedStorage.removeItem('token');
+      await EncryptedStorage.removeItem('user');
     }
     return Promise.reject(error);
   }

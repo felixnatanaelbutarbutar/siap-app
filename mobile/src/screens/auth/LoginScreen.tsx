@@ -1,10 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity, Dimensions, Animated, Image, Modal } from 'react-native';
+import { View, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity, Dimensions, Animated, Image } from 'react-native';
 import { TextInput, Text, ActivityIndicator } from 'react-native-paper';
 import { useAuthStore } from '../../store/auth.store';
-import { getApiBaseUrl, setApiBaseUrl, initApiBaseUrl, DEFAULT_SERVER_URL } from '../../services/api';
-import { socketService } from '../../services/socket';
-import Toast from 'react-native-toast-message';
+import { initApiBaseUrl } from '../../services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -13,10 +11,6 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [currentServer, setCurrentServer] = useState(getApiBaseUrl());
-  const [showServerModal, setShowServerModal] = useState(false);
-  const [inputServer, setInputServer] = useState(getApiBaseUrl());
-
   const { login, isLoading, error } = useAuthStore();
 
   const logoAnim = useRef(new Animated.Value(0)).current;
@@ -24,10 +18,7 @@ export const LoginScreen = () => {
   const formOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    initApiBaseUrl().then((url) => {
-      setCurrentServer(url);
-      setInputServer(url);
-    });
+    void initApiBaseUrl();
   }, []);
 
   useEffect(() => {
@@ -43,40 +34,6 @@ export const LoginScreen = () => {
   const handleLogin = async () => {
     if (!nik || !password) return;
     await login(nik, password);
-  };
-
-  const handleSaveServer = async () => {
-    try {
-      const saved = await setApiBaseUrl(inputServer);
-      setCurrentServer(saved);
-      socketService.reconnect();
-      setShowServerModal(false);
-      Toast.show({
-        type: 'success',
-        text1: 'Alamat Server Diperbarui',
-        text2: saved,
-      });
-    } catch {
-      Toast.show({
-        type: 'error',
-        text1: 'Gagal Menyimpan Alamat Server',
-      });
-    }
-  };
-
-  const handleResetServer = async () => {
-    try {
-      const saved = await setApiBaseUrl(DEFAULT_SERVER_URL);
-      setCurrentServer(saved);
-      setInputServer(saved);
-      socketService.reconnect();
-      setShowServerModal(false);
-      Toast.show({
-        type: 'info',
-        text1: 'Reset ke Default',
-        text2: saved,
-      });
-    } catch {}
   };
 
   return (
@@ -169,54 +126,12 @@ export const LoginScreen = () => {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.serverConfigBtn}
-            onPress={() => {
-              setInputServer(currentServer);
-              setShowServerModal(true);
-            }}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.serverConfigLabel}>Server Host:</Text>
-            <Text style={styles.serverConfigVal} numberOfLines={1}>{currentServer}</Text>
-          </TouchableOpacity>
+          <View style={styles.footerBrand}>
+            <Text style={styles.footerBrandText}>PT Putera Persada Jaya</Text>
+            <Text style={styles.footerDomainText}>puterapersadajaya.co.id</Text>
+          </View>
         </Animated.View>
       </KeyboardAvoidingView>
-
-      {/* MODAL CONFIG SERVER */}
-      <Modal visible={showServerModal} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Alamat Server SIAP</Text>
-            <Text style={styles.modalDesc}>
-              Masukkan alamat server SIAP PT Putera Persada Jaya (contoh: https://puterapersadajaya.co.id/api atau http://43.133.136.49/api).
-            </Text>
-            <TextInput
-              mode="outlined"
-              label="Alamat URL Server"
-              value={inputServer}
-              onChangeText={setInputServer}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={{ backgroundColor: '#ffffff', marginBottom: 18 }}
-              outlineColor="#cfdcce"
-              activeOutlineColor="#006e2f"
-            />
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity style={styles.modalResetBtn} onPress={handleResetServer}>
-                <Text style={styles.modalResetText}>Reset</Text>
-              </TouchableOpacity>
-              <View style={{ flex: 1 }} />
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowServerModal(false)}>
-                <Text style={styles.modalCancelText}>Batal</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveServer}>
-                <Text style={styles.modalSaveText}>Simpan</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -372,29 +287,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1,
   },
-  serverConfigBtn: {
-    marginTop: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#f0f5ee',
-    borderRadius: 8,
-    flexDirection: 'row',
+  footerBrand: {
+    marginTop: 28,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#e1eade',
   },
-  serverConfigLabel: {
-    fontSize: 12,
-    color: '#556255',
-    marginRight: 6,
-    fontWeight: '600',
-  },
-  serverConfigVal: {
-    fontSize: 12,
-    color: '#006e2f',
+  footerBrandText: {
+    fontSize: 13,
     fontWeight: '700',
-    maxWidth: '70%',
+    color: '#3d4a3d',
+  },
+  footerDomainText: {
+    fontSize: 12,
+    color: '#6e7c6e',
+    marginTop: 2,
   },
   errorText: {
     color: '#ba1a1a',
@@ -405,67 +310,5 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     overflow: 'hidden',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  modalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 24,
-    width: '100%',
-    elevation: 6,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#161d16',
-    marginBottom: 8,
-  },
-  modalDesc: {
-    fontSize: 13,
-    color: '#556255',
-    lineHeight: 18,
-    marginBottom: 16,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  modalResetBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#f1f3f1',
-    borderRadius: 8,
-  },
-  modalResetText: {
-    fontSize: 13,
-    color: '#ba1a1a',
-    fontWeight: '600',
-  },
-  modalCancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  modalCancelText: {
-    fontSize: 14,
-    color: '#556255',
-    fontWeight: '600',
-  },
-  modalSaveBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    backgroundColor: '#006e2f',
-    borderRadius: 8,
-  },
-  modalSaveText: {
-    fontSize: 14,
-    color: '#ffffff',
-    fontWeight: '700',
   },
 });
