@@ -1,6 +1,7 @@
-// Production seeder: hanya membuat 1 akun Administrator & pengaturan sistem default
+// Production seeder: hanya membuat 1 akun Administrator, pengaturan sistem default, dan bucket MinIO
 // Jalankan di VPS: docker exec -it siap-backend node prisma/seed-prod.js
 const { PrismaClient } = require('@prisma/client');
+const { S3Client, CreateBucketCommand, PutBucketPolicyCommand } = require('@aws-sdk/client-s3');
 const bcrypt = require('bcryptjs');
 
 const prisma = new PrismaClient();
@@ -9,8 +10,46 @@ const ADMIN_NIK = process.env.SEED_ADMIN_NIK || '00001';
 const ADMIN_NAMA = process.env.SEED_ADMIN_NAMA || 'Administrator PPJ';
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'AdminPPJ@2026!';
 
+async function ensureMinioBucket() {
+  const bucket = process.env.MINIO_BUCKET || 'siap-storage';
+  const endpoint = `http${process.env.MINIO_USE_SSL === 'true' ? 's' : ''}://${process.env.MINIO_ENDPOINT || 'minio'}:${process.env.MINIO_PORT || '9000'}`;
+  const s3 = new S3Client({
+    region: 'us-east-1',
+    endpoint,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: process.env.MINIO_ACCESS_KEY || '',
+      secretAccessKey: process.env.MINIO_SECRET_KEY || '',
+    },
+  });
+  try {
+    await s3.send(new CreateBucketCommand({ Bucket: bucket }));
+    console.log(`[OK] MinIO bucket dibuat: ${bucket}`);
+  } catch (e) {
+    if (e.name !== 'BucketAlreadyOwnedByYou' && e.name !== 'BucketAlreadyExists') {
+      console.warn('[WARN] Gagal inisialisasi bucket MinIO:', e.message);
+      return;
+    }
+    console.log(`[OK] MinIO bucket sudah ada: ${bucket}`);
+  }
+  const policy = JSON.stringify({
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Effect: 'Allow',
+        Principal: '*',
+        Action: ['s3:GetObject'],
+        Resource: [`arn:aws:s3:::${bucket}/*`],
+      },
+    ],
+  });
+  await s3.send(new PutBucketPolicyCommand({ Bucket: bucket, Policy: policy }));
+}
+
 async function main() {
   console.log('=== Seeding Akun Admin Produksi (PT Putera Persada Jaya) ===');
+
+  await ensureMinioBucket();
 
   const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
 
