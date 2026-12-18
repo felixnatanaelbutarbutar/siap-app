@@ -20,27 +20,30 @@ const inputStyle = {
   boxSizing: 'border-box' as const,
 };
 
-const getRoleFromDivisi = (divisi: string) => {
-  const map: Record<string, string> = {
-    KEAMANAN: 'SATPAM',
-    CLEANING_SERVICE: 'CS',
-    UTILITY: 'UTILITY',
-    MANAJEMEN: 'ADMIN',
-  };
-  return map[divisi] || 'STAFF';
+const DIVISI_CONFIG: Record<string, { role: string; prefix: string; label: string }> = {
+  KEAMANAN: { role: 'SATPAM', prefix: '11', label: 'Satpam / Keamanan' },
+  UTILITY: { role: 'UTILITY', prefix: '22', label: 'Utility' },
+  CLEANING_SERVICE: { role: 'CS', prefix: '33', label: 'Cleaning Service' },
+  MANAJEMEN: { role: 'ADMIN', prefix: '00', label: 'Admin / Manajemen' },
 };
+
+const getDivisiConfig = (divisi: string) =>
+  DIVISI_CONFIG[divisi] || { role: 'SATPAM', prefix: '11', label: 'Satpam' };
 
 function StaffTambahPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [formNik, setFormNik] = useState('');
+  const [formDivisi, setFormDivisi] = useState('KEAMANAN');
+  const [formNikSuffix, setFormNikSuffix] = useState('');
   const [formNama, setFormNama] = useState('');
   const [formPassword, setFormPassword] = useState('');
-  const [formDivisi, setFormDivisi] = useState('KEAMANAN');
   const [formArea, setFormArea] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const divisiMeta = getDivisiConfig(formDivisi);
+  const fullNikPreview = `${divisiMeta.prefix}${formNikSuffix.padEnd(4, '_')}`;
 
   const { data: areaList } = useQuery({
     queryKey: ['area-tugas-list'],
@@ -50,16 +53,29 @@ function StaffTambahPage() {
     },
   });
 
+  const handleNikSuffixChange = (raw: string) => {
+    const digitsOnly = raw.replace(/\D/g, '').slice(0, 4);
+    setFormNikSuffix(digitsOnly);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (!/^\d{4}$/.test(formNikSuffix)) {
+      setErrorMsg(`Masukkan tepat 4 angka untuk nomor urut NIK (contoh: 0001 -> ${divisiMeta.prefix}0001).`);
+      return;
+    }
+
+    const finalNik = `${divisiMeta.prefix}${formNikSuffix}`;
+
     try {
       setSubmitting(true);
       await api.post('/admin/staff', {
-        nik: formNik.trim(),
+        nik: finalNik,
         nama: formNama.trim(),
         password: formPassword,
-        role: getRoleFromDivisi(formDivisi),
+        role: divisiMeta.role,
         divisi: formDivisi,
         area_tugas_id: formArea || undefined,
       });
@@ -119,16 +135,94 @@ function StaffTambahPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
-                NIK
+                Divisi
+              </label>
+              <select
+                value={formDivisi}
+                onChange={(e) => setFormDivisi(e.target.value)}
+                className="cursor-pointer"
+                style={inputStyle}
+              >
+                <option value="KEAMANAN" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
+                  Keamanan / Satpam (Awalan NIK: 11)
+                </option>
+                <option value="UTILITY" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
+                  Utility (Awalan NIK: 22)
+                </option>
+                <option value="CLEANING_SERVICE" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
+                  Cleaning Service (Awalan NIK: 33)
+                </option>
+                <option value="MANAJEMEN" style={{ background: 'var(--bg-surface)', color: 'var(--text-base)' }}>
+                  Manajemen / Admin (Awalan NIK: 00)
+                </option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
+                Role Otomatis
               </label>
               <input
                 type="text"
-                value={formNik}
-                onChange={(e) => setFormNik(e.target.value)}
-                required
-                placeholder="contoh: 10025"
-                style={{ ...inputStyle, fontFamily: 'monospace' }}
+                value={divisiMeta.role}
+                disabled
+                style={{ ...inputStyle, opacity: 0.65, cursor: 'not-allowed', fontFamily: 'monospace' }}
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
+                NIK (Awalan {divisiMeta.prefix} + 4 Angka)
+              </label>
+              <div
+                className="flex items-stretch overflow-hidden"
+                style={{
+                  borderRadius: 10,
+                  border: '1px solid var(--border-bright)',
+                  background: 'var(--bg-input)',
+                }}
+              >
+                <span
+                  className="px-3.5 flex items-center justify-center font-bold text-sm select-none"
+                  style={{
+                    fontFamily: 'monospace',
+                    background: 'rgba(30,215,96,0.14)',
+                    color: 'var(--accent)',
+                    borderRight: '1px solid var(--border-bright)',
+                    letterSpacing: '1px',
+                  }}
+                >
+                  {divisiMeta.prefix}
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={formNikSuffix}
+                  onChange={(e) => handleNikSuffixChange(e.target.value)}
+                  required
+                  placeholder="0001"
+                  style={{
+                    background: 'transparent',
+                    color: 'var(--text-base)',
+                    border: 'none',
+                    padding: '10px 14px',
+                    fontSize: 13,
+                    outline: 'none',
+                    width: '100%',
+                    fontFamily: 'monospace',
+                    letterSpacing: '2px',
+                  }}
+                />
+              </div>
+              <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-secondary)' }}>
+                NIK otomatis:{' '}
+                <span className="font-bold" style={{ color: 'var(--accent)', fontFamily: 'monospace' }}>
+                  {fullNikPreview}
+                </span>{' '}
+                (ketik 4 angka saja, misal 0001)
+              </p>
             </div>
             <div>
               <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
@@ -174,31 +268,6 @@ function StaffTambahPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
-                Divisi
-              </label>
-              <select value={formDivisi} onChange={(e) => setFormDivisi(e.target.value)} style={inputStyle}>
-                <option value="KEAMANAN">Keamanan</option>
-                <option value="CLEANING_SERVICE">Cleaning Service</option>
-                <option value="UTILITY">Utility</option>
-                <option value="MANAJEMEN">Manajemen (Admin)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase mb-2" style={{ color: 'var(--text-dim)', letterSpacing: '1px' }}>
-                Role Otomatis
-              </label>
-              <input
-                type="text"
-                value={getRoleFromDivisi(formDivisi)}
-                disabled
-                style={{ ...inputStyle, opacity: 0.6, cursor: 'not-allowed', fontFamily: 'monospace' }}
-              />
-            </div>
-          </div>
-
           <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
             * Foto profil opsional dapat diunggah melalui halaman Ubah Data Staff setelah akun dibuat.
           </p>
@@ -236,4 +305,3 @@ function StaffTambahPage() {
     </div>
   );
 }
-

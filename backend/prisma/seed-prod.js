@@ -1,4 +1,4 @@
-// Production seeder: hanya membuat 1 akun Administrator, pengaturan sistem default, dan bucket MinIO
+// Production seeder: membuat 2 akun Administrator (awalan 00 + 4 digit), pengaturan sistem default, dan bucket MinIO
 // Jalankan di VPS: docker exec -it siap-backend node prisma/seed-prod.js
 const { PrismaClient } = require('@prisma/client');
 const { S3Client, CreateBucketCommand, PutBucketPolicyCommand } = require('@aws-sdk/client-s3');
@@ -6,9 +6,18 @@ const bcrypt = require('bcryptjs');
 
 const prisma = new PrismaClient();
 
-const ADMIN_NIK = process.env.SEED_ADMIN_NIK || '00001';
-const ADMIN_NAMA = process.env.SEED_ADMIN_NAMA || 'Administrator PPJ';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'AdminPPJ@2026!';
+const ADMIN_ACCOUNTS = [
+  {
+    nik: process.env.SEED_ADMIN_1_NIK || '000001',
+    nama: process.env.SEED_ADMIN_1_NAMA || 'Administrator PPJ 1',
+    password: process.env.SEED_ADMIN_1_PASSWORD || 'AdminPPJ1@2026!',
+  },
+  {
+    nik: process.env.SEED_ADMIN_2_NIK || '000002',
+    nama: process.env.SEED_ADMIN_2_NAMA || 'Administrator PPJ 2',
+    password: process.env.SEED_ADMIN_2_PASSWORD || 'AdminPPJ2@2026!',
+  },
+];
 
 async function ensureMinioBucket() {
   const bucket = process.env.MINIO_BUCKET || 'siap-storage';
@@ -47,29 +56,31 @@ async function ensureMinioBucket() {
 }
 
 async function main() {
-  console.log('=== Seeding Akun Admin Produksi (PT Putera Persada Jaya) ===');
+  console.log('=== Seeding 2 Akun Admin Produksi (PT Putera Persada Jaya) ===');
 
   await ensureMinioBucket();
 
-  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
-
-  const admin = await prisma.staff.upsert({
-    where: { nik: ADMIN_NIK },
-    update: {
-      nama: ADMIN_NAMA,
-      role: 'ADMIN',
-      divisi: 'MANAJEMEN',
-      aktif: true,
-    },
-    create: {
-      nik: ADMIN_NIK,
-      nama: ADMIN_NAMA,
-      password_hash: passwordHash,
-      role: 'ADMIN',
-      divisi: 'MANAJEMEN',
-      aktif: true,
-    },
-  });
+  for (const acc of ADMIN_ACCOUNTS) {
+    const passwordHash = await bcrypt.hash(acc.password, 12);
+    const admin = await prisma.staff.upsert({
+      where: { nik: acc.nik },
+      update: {
+        nama: acc.nama,
+        role: 'ADMIN',
+        divisi: 'MANAJEMEN',
+        aktif: true,
+      },
+      create: {
+        nik: acc.nik,
+        nama: acc.nama,
+        password_hash: passwordHash,
+        role: 'ADMIN',
+        divisi: 'MANAJEMEN',
+        aktif: true,
+      },
+    });
+    console.log(`[OK] Akun Admin siap: NIK=${admin.nik}, Nama="${admin.nama}", Role=${admin.role}`);
+  }
 
   await prisma.pengaturanSistem.upsert({
     where: { id: 'singleton' },
@@ -79,8 +90,6 @@ async function main() {
       toleransi_keterlambatan_menit: 15,
     },
   });
-
-  console.log(`[OK] Akun Admin siap: NIK=${admin.nik}, Nama="${admin.nama}", Role=${admin.role}`);
 }
 
 main()
